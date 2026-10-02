@@ -27,7 +27,8 @@ mengikuti plugin `opmanager` (`…/Documents/OPmanager GLPI Plugin`, spec
   - halaman Devices.
 - **Plan 2 → v0.2.0:**
   - sub-tab **Monitoring** di tab bersama PGN Suite;
-  - polling alarm (hanya untuk monitoring);
+  - `StatusSync`: status perangkat + polling alarm tiap 60 menit, dipercepat ke 10 menit selama
+    ada alarm nyata (hanya untuk monitoring; §7b);
   - jumlah klien dan SSID.
 
 **Tidak masuk v1:**
@@ -67,6 +68,9 @@ tidak ada sumber lain untuk datanya. `mist` adalah plugin suite pertama yang men
 | D17 | PROD-GLPI-VM **belum bisa** menjangkau cloud Mist. User memilih **meminta akses keluar** dari VM ke `api.ac2.mist.com:443` (langsung atau lewat proxy) dan **mempertahankan desain tarik**; tidak ada collector | user, 2026-10-03 |
 | D18 | Klien memakai **pengaturan proxy bawaan GLPI** (Setup → General → Proxy), bukan setting proxy sendiri | desain, 2026-10-03 |
 | D19 | Klien v1 hanya mengirim `GET`. Token yang dipakai saat ini punya `write` di level site; untuk produksi disarankan token read-only | desain + temuan probe, 2026-10-03 |
+| D20 | **Sinkron aset tiap 14 hari.** Setup punya tombol "Jadwalkan sinkron sekarang" yang hanya memajukan jadwal cron CLI, tidak menjalankan sinkron dari browser | user, 2026-10-03 |
+| D21 | **Cek alarm + status perangkat tiap 60 menit.** Selama ada **alarm nyata** yang aktif, cek dipercepat **tiap 10 menit**, lalu kembali ke 60 menit setelah semuanya clear | user, 2026-10-03 |
+| D22 | Alarm offline untuk perangkat **sengaja offline** (rusak, dikembalikan untuk replace, dst.) **bukan alarm nyata**. Tetap disimpan dan ditampilkan, tetapi tidak mempercepat cek dan kelak tidak menjadi tiket. Sengaja offline = notes perangkat di Mist berisi kata kunci dari Setup **ATAU** Status aset GLPI termasuk daftar di Setup. Salah satu cukup; notes Mist dibaca lebih dulu dan menjadi alasan yang ditampilkan | user, 2026-10-03 |
 
 ## 3. Fakta Mist terverifikasi (probe read-only, 2026-10-03)
 
@@ -88,6 +92,12 @@ Probe dijalankan dari laptop user (VM belum punya akses keluar), dengan token or
   `status` (`connected` / `disconnected`), `model`, `serial`, `mac`, `site_id`. Saat probe:
   518 connected, 13 disconnected.
 - **`num_clients` tidak ada di stats org.** Jumlah klien perlu endpoint lain (§13, Plan 2).
+- **`notes`** ada di stats (bukan di inventory). Saat probe, 37 perangkat punya notes, **semuanya
+  deskripsi lokasi** (misalnya "AP27 - Gedung A, Lt. 2 - …"). Belum ada notes berisi tanda rusak/RMA.
+  13 perangkat yang disconnected semuanya tanpa notes.
+- **Jenis alarm 24 jam terakhir** (429 alarm): `device_restarted` 127, `sw_ip_conflict` 72,
+  `sw_bad_optics` 48, `switch_down` 45, `switch_offline` 43 (group `marvis`), `switch_reconnected` 41,
+  `device_down` 22, `device_reconnected` 22, `switch_restarted` 6, `ap_offline` 2, `rogue_ap` 1.
 - Paging: `limit` + `page`, header `X-Page-Total`, `X-Page-Limit`, `X-Page-Page`.
 - Alarm (`/orgs/{org}/alarms/search`): `{results, next, total, start, end, limit}`. Field:
   `id`, `type`, `group`, `severity`, `count`, `aps`, `hostnames`, `reasons`, `site_id`,
@@ -106,7 +116,7 @@ Mist Cloud API (api.ac2.mist.com, GET saja; lewat proxy GLPI bila diatur)
         ▲
         │ Mist\Client (ext-curl)
         │
-Cron DeviceSync (CLI, default 60 mnt)
+Cron DeviceSync (CLI, tiap 14 hari, D20)          Cron StatusSync (CLI, Plan 2, D21/D22)
    1. sites      → glpi_plugin_mist_sites
    2. inventory + stats → glpi_plugin_mist_devices (salinan lokal)
    3. Matching\Resolver  → keputusan per perangkat (fungsi murni)
@@ -122,6 +132,8 @@ Cron DeviceSync (CLI, default 60 mnt)
 | `Mist\SiteParser`, `InventoryParser`, `StatsParser` | JSON → baris lokal. Bentuk tak terduga = gagal, tidak pernah dibaca sebagai "0 perangkat". |
 | `Sync\DeviceSync` | Urutan sinkron (§7). Mengganti data lokal hanya setelah semua data lengkap. |
 | `Matching\Resolver` | Aturan §6.3 sebagai fungsi murni, diuji tanpa `$DB`. |
+| `Sync\StatusSync` (Plan 2) | Jadwal adaptif 60/10 menit; status perangkat + alarm (§7b). Tidak menulis aset. |
+| `Alarms\AlarmClassifier` (Plan 2) | `info` / `suppressed` / `real` sebagai fungsi murni (§7b). |
 | `Matching\DbAssetLookup` | Pencarian serial/MAC/nama/IP di DB GLPI untuk Resolver. |
 | `Assets\AssetWriter` | Satu-satunya penulis aset, lewat `CommonDBTM::add()/update()` dan relasi core (NetworkPort, IPAddress, Item_DeviceFirmware). Tidak pernah SQL langsung ke tabel core. |
 | `Assets\FieldCatalog` | Satu definisi field yang bisa ditulis Mist (§6.1), dibaca Setup, Writer, dan uji (aturan hub §4: satu enum, satu definisi). |
@@ -170,6 +182,8 @@ berarti "belum dipetakan", tidak ambigu.
 | `status` | VARCHAR(16) | `connected` / `disconnected` |
 | `uptime_seconds` | INT UNSIGNED NULL | |
 | `mist_last_seen` | TIMESTAMP NULL | Dari stats; nilai di luar jangkauan TIMESTAMP → NULL (hub §4 2e) |
+| `notes` | TEXT | `notes` perangkat dari stats Mist (dipakai untuk D22) |
+| `status_synced_at` | TIMESTAMP NULL | Terakhir status/IP/firmware/uptime diperbarui (DeviceSync atau StatusSync) |
 | `itemtype` | VARCHAR(255) | Aset GLPI pasangan |
 | `items_id` | INT UNSIGNED | 0 = belum ada |
 | `match_state` | VARCHAR(16) | `linked` / `review` / `site_unmapped` / `pending` / `trashed` |
@@ -196,7 +210,12 @@ yang dibaca Resolver, search options, filter, dan uji.
 | `org_key` | Diisi lewat "Tes koneksi" (`/self`) |
 | `itemtype_ap` / `itemtype_switch` / `itemtype_gateway` | `Glpi\CustomAsset\<Wireless>Asset` / `NetworkEquipment` / `Glpi\CustomAsset\<Security>Asset` (§6.2) |
 | `update_fields` | JSON daftar kunci FieldCatalog yang dicentang; default §6.1 |
-| `stale_warning_minutes` | 120 |
+| `asset_sync_days` | 14 (frekuensi cron DeviceSync; D20) |
+| `asset_stale_days` | 15 (peringatan basi untuk sinkron aset) |
+| `alarm_interval_minutes` / `alarm_fast_interval_minutes` | 60 / 10 (D21, Plan 2) |
+| `status_stale_minutes` | 120 (peringatan basi untuk status di Monitoring, Plan 2) |
+| `offline_note_keywords` | `rusak, rma, replace, dikembalikan, retur` (tanpa beda huruf besar/kecil; D22) |
+| `offline_states` | Daftar `states_id` GLPI yang berarti sengaja offline; default kosong, diisi admin (D22) |
 | `autoupdatesystems_id` | Diisi saat instalasi |
 | `last_sync_status`, `last_sync_at`, `last_sync_counts` | Diisi DeviceSync |
 
@@ -322,9 +341,52 @@ diubah. Sinyal ini tidak pernah memengaruhi keputusan Resolver.
 6. Simpan `last_sync_status`, `last_sync_at`, dan jumlah per state. Tulis ringkasan ke
    `files/_log/mist.log`.
 
-- Cron **mode CLI** (hub §4: mode dicek per task), default 60 menit.
-- Sinkron penuh tidak pernah dijalankan dari browser (timeout web VM sekitar 490 detik).
+- Cron **mode CLI** (hub §4: mode dicek per task), frekuensi **14 hari** (`asset_sync_days`,
+  D20).
+- Sinkron penuh tidak pernah dijalankan dari browser (timeout web VM sekitar 490 detik). Tombol
+  **"Jadwalkan sinkron sekarang"** di Setup hanya mereset `lastrun` task DeviceSync, sehingga cron
+  CLI menjalankannya pada tick berikutnya (sekitar 1 menit). Pola reset `lastrun` dari hub §4.
 - Satu kunci MySQL `GET_LOCK('plugin_mist_sync')` mencegah dua sinkron berjalan bersamaan.
+- Akibat jadwal 14 hari: perangkat baru di Mist muncul di GLPI paling lambat 14 hari (atau
+  segera lewat tombol di atas). Penandaan perangkat hilang (§6.5) juga mengikuti jadwal ini.
+
+## 7b. Alur StatusSync dan alarm nyata (Plan 2; D21, D22)
+
+**Jadwal adaptif.** Task GLPI `StatusSync` terdaftar dengan frekuensi 10 menit (CLI). Setiap tick
+menjalankan pengecekan hanya kalau:
+- sudah lewat `alarm_interval_minutes` (60) sejak pengecekan terakhir, **atau**
+- ada **alarm nyata** yang aktif dan sudah lewat `alarm_fast_interval_minutes` (10).
+
+Selain itu, tick selesai tanpa memanggil Mist dan mencatat "belum jatuh tempo" (bukan error).
+
+**Satu pengecekan:**
+1. `GET /orgs/{org}/stats/devices?type=all` → perbarui `status`, `ip_address`, `firmware`,
+   `uptime_seconds`, `mist_last_seen`, `notes`, dan `status_synced_at` di tabel lokal. StatusSync
+   **tidak menulis aset GLPI**; aset hanya ditulis DeviceSync.
+2. `GET /orgs/{org}/alarms/search` sejak pengecekan terakhir → upsert tabel alarm (Plan 2).
+3. Klasifikasi setiap alarm aktif (fungsi murni `AlarmClassifier`):
+
+| Jenis alarm | Klasifikasi |
+|---|---|
+| Event informasi (`device_restarted`, `switch_restarted`, `*_reconnected`, dst.) | `info`, tidak pernah alarm nyata |
+| Alarm offline (`device_down`, `switch_down`, `switch_offline`, `ap_offline`, `gateway_down`, dst.) pada perangkat **sengaja offline** | `suppressed`, dengan alasan `mist_notes` atau `glpi_state` |
+| Alarm offline pada perangkat lain | `real` |
+| Alarm lain (`sw_bad_optics`, `sw_ip_conflict`, `rogue_ap`, dst.) | `real` |
+
+**Sengaja offline (D22)**, dicek berurutan:
+1. `notes` perangkat di Mist mengandung salah satu `offline_note_keywords` (tanpa beda huruf
+   besar/kecil) → alasan `mist_notes`;
+2. Status aset GLPI pasangan termasuk `offline_states` → alasan `glpi_state`.
+
+Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`.
+
+- Daftar jenis alarm (info, offline) didefinisikan di **satu** konstanta yang dibaca
+  classifier, tampilan, dan uji. Jenis yang tidak dikenal dianggap `real` (lebih aman muncul
+  daripada tersembunyi).
+- Alarm `suppressed` dan `info` tetap disimpan dan tampil di Monitoring, dengan label alasannya.
+- Klasifikasi dihitung ulang di setiap pengecekan, sehingga menghapus kata kunci dari notes
+  atau mengubah Status GLPI langsung berlaku di pengecekan berikutnya.
+- Kelak (spec tiket), hanya alarm `real` yang boleh menjadi tiket.
 
 ## 8. Tampilan
 
@@ -356,7 +418,10 @@ diubah. Sinyal ini tidak pernah memengaruhi keputusan Resolver.
   memanggil API Mist), dan id DOM berawalan `mist-`.
 - **Mist tidak terjangkau (D16):** section tetap menampilkan data lokal terakhir dengan
   peringatan *"Data dari sinkron terakhir <waktu>; Mist tidak dapat dihubungi sejak <waktu>"*
-  ketika melewati `stale_warning_minutes`. Tidak pernah kosong.
+  ketika melewati `status_stale_minutes` (status) atau `asset_stale_days` (data aset). Tidak
+  pernah kosong.
+- Perangkat sengaja offline ditampilkan dengan label *"Sengaja offline (notes Mist / Status
+  GLPI)"*, dan alarmnya diberi label `suppressed`.
 
 ### 8.3 Setup (tab PGN Suite → Juniper Mist)
 
@@ -366,7 +431,9 @@ diubah. Sinyal ini tidak pernah memengaruhi keputusan Resolver.
 | Itemtype | ap / switch / gateway → itemtype |
 | Field | Centang katalog §6.1; field yang tidak didukung tampil nonaktif dengan alasannya |
 | Pemetaan site | Tabel site (dari sinkron terakhir) → entity + Location; site yang hilang ditandai |
-| Status | Sinkron terakhir, jumlah per state, error terakhir |
+| Jadwal | `asset_sync_days`; tombol **Jadwalkan sinkron sekarang**; interval alarm normal/cepat (Plan 2) |
+| Alarm nyata (Plan 2) | Kata kunci notes Mist; daftar Status GLPI yang berarti sengaja offline |
+| Status | Sinkron aset terakhir, pengecekan status terakhir, jumlah per state, error terakhir |
 
 - Form membawa `_from_pgnsuite`; `echo Html::submit()` / `echo Html::hidden()`.
 - Halaman config mandiri tetap ada lewat URL (pola suite).
@@ -433,6 +500,11 @@ diubah. Sinyal ini tidak pernah memengaruhi keputusan Resolver.
    `autoupdatesystems_id` di VM, sebelum pemetaan site pertama.
 4. **`system_name` definisi Wireless dan Security** di VM (nama kelas custom asset).
 5. **Endpoint jumlah klien per AP dan SSID** untuk Plan 2 (tidak ada di stats org).
+5b. **Cara membedakan alarm aktif vs sudah selesai** di `/alarms/search` (field
+   `acked`/`resolved`, pasangan `*_down` ↔ `*_reconnected`, atau status perangkat di stats), dan
+   daftar lengkap jenis alarm untuk konstanta classifier §7b. Diprobe sebelum Plan 2.
+5c. **Batas panggilan:** pada mode cepat (tiap 10 menit, 2–3 panggilan) penggunaan jauh di bawah
+   sekitar 5.000 panggilan/jam. Dicatat di log untuk dipantau.
 6. **Bentuk `uptime` dan `last_seen`** (detik/epoch) dan apakah stats switch punya
    `num_clients`. Dibaca dari probe kedua sebelum parser ditulis.
 7. Kapabilitas definisi **Security** (hanya relevan kalau gateway Mist muncul).
@@ -449,6 +521,10 @@ diubah. Sinyal ini tidak pernah memengaruhi keputusan Resolver.
   - adopsi hanya mengisi field kosong;
   - perangkat hanya ditandai hilang setelah pengambilan lengkap;
   - sinkron yang gagal tidak memperbarui `last_sync_at`;
+  - (Plan 2) jadwal adaptif StatusSync: jatuh tempo 60 menit, 10 menit hanya saat ada alarm
+    `real`, dan tidak jatuh tempo di luar itu;
+  - (Plan 2) AlarmClassifier: setiap baris tabel §7b, kata kunci tanpa beda huruf, kombinasi
+    notes Mist / Status GLPI, dan jenis alarm tidak dikenal = `real`;
   - satu sumber konstanta untuk state, alasan review, dan field (dropdown, resolver,
     controller);
   - skema: kunci `UNSIGNED`, tanggal `TIMESTAMP`.

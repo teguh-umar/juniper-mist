@@ -55,7 +55,7 @@ tidak ada sumber lain untuk datanya. `mist` adalah plugin suite pertama yang men
 | D4 | Plugin **membuat** aset untuk perangkat Mist yang belum ada, dan **memperbarui** aset | user, 2026-10-01 |
 | D5 | Field yang boleh ditulis Mist dipilih **per field di Setup** | user, 2026-10-01 |
 | D6 | Pengenalan aset yang sudah ada: **serial → MAC → review**; nama/IP tidak pernah dipakai untuk mencocokkan | user, 2026-10-01 |
-| D7 | Itemtype tujuan dipilih per jenis perangkat di Setup. **Default: AP → custom asset Wireless; switch → NetworkEquipment; gateway → custom asset Security** | user, 2026-10-01 |
+| D7 | Aset Mist mengikuti **kategori aset GLPI**: **Access Point → Wireless** (custom asset); **Switch → Network Devices** (`NetworkEquipment`); **Firewall** (gateway Mist SRX/SSR) **→ Security** (custom asset). Ini default di Setup, dan tetap bisa diubah per jenis | user, 2026-10-01, ditegaskan 2026-10-03 |
 | D8 | Site Mist → entity + Location GLPI lewat tabel pemetaan di Setup | user, 2026-10-01 |
 | D9 | Site yang belum dipetakan **tidak diimpor**; perangkatnya hanya tampil di halaman Devices | user, 2026-10-01 (orchestrator guardrail 6) |
 | D10 | Isi Monitoring: status, uptime, firmware, last seen, alarm terbaru, jumlah klien, SSID, tautan portal Mist | user, 2026-10-01 |
@@ -208,7 +208,7 @@ yang dibaca Resolver, search options, filter, dan uji.
 | `mist_host` | `api.ac2.mist.com` (dropdown semua host region Mist) |
 | `api_token` (terenkripsi GLPIKey) | — |
 | `org_key` | Diisi lewat "Tes koneksi" (`/self`) |
-| `itemtype_ap` / `itemtype_switch` / `itemtype_gateway` | `Glpi\CustomAsset\<Wireless>Asset` / `NetworkEquipment` / `Glpi\CustomAsset\<Security>Asset` (§6.2) |
+| `itemtype_ap` / `itemtype_switch` / `itemtype_gateway` | Access Point → **Wireless**, Switch → **Network Devices** (`NetworkEquipment`), Firewall/gateway → **Security** (D7; cara mengisi default di §6.2) |
 | `update_fields` | JSON daftar kunci FieldCatalog yang dicentang; default §6.1 |
 | `asset_sync_days` | 14 (frekuensi cron DeviceSync; D20) |
 | `asset_stale_days` | 15 (peringatan basi untuk sinkron aset) |
@@ -250,6 +250,16 @@ katalog.
   `Glpi\CustomAsset\<system_name>Asset`. Daftar ini **tidak** dibangun dari `asset_types` atau
   `class_exists()` saat `plugin_init`, karena custom asset belum termuat saat itu (hub §5).
   Validasi kelas dilakukan saat cron atau render.
+- **Default D7 diisi saat instalasi:**
+  - Access Point → definisi aktif yang `system_name` atau label-nya "Wireless";
+  - Switch → `NetworkEquipment` (kategori Network Devices);
+  - Firewall/gateway → definisi aktif yang `system_name` atau label-nya "Security".
+
+  Kalau definisi itu tidak ditemukan, itemtype jenis tersebut dibiarkan kosong. Perangkatnya masuk
+  `review/itemtype_unset`, dan Setup menampilkan peringatan; plugin tidak pernah membuat definisi
+  aset sendiri.
+- Saat ini Mist PGN berisi AP dan switch saja (probe 2026-10-03). Pemetaan Firewall → Security
+  baru terpakai kalau gateway Mist ditambahkan.
 - `Capabilities` mengecek definisi custom asset saat runtime:
   - `network` butuh kapabilitas **Network ports**;
   - `firmware` butuh **Components** (`HasDevicesCapacity`);

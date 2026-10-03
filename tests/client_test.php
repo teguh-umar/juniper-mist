@@ -77,6 +77,18 @@ try {
         check('html 404 is failure', str_contains($e->getMessage(), 'HTTP 404'));
     }
     try {
+        (new Client($base, 'GOODTOKEN', 'capped', null, [], 10, 1000))->inventory();
+        check('X-Page-Total not reached is failure', false);
+    } catch (ClientException $e) {
+        check('X-Page-Total not reached is failure', str_contains($e->getMessage(), 'partial list'));
+    }
+    try {
+        (new Client($base, 'GOODTOKEN', 'emptyobj', null, [], 10, 2))->inventory();
+        check('{} where a list is expected is failure', false);
+    } catch (ClientException $e) {
+        check('{} where a list is expected is failure', str_contains($e->getMessage(), 'unexpected shape'));
+    }
+    try {
         (new Client($base, 'BADSECRET', 'o1', null, [], 10, 2))->self();
         check('401 is failure', false);
     } catch (ClientException $e) {
@@ -107,6 +119,24 @@ try {
     check('missing org is failure', false);
 } catch (ClientException $e) {
     check('missing org is failure', str_contains($e->getMessage(), 'organisation'));
+}
+
+// Redaction: messages built from transport errors / Mist bodies must not leak the token.
+$boom = static function (string $url, array $headers, array $proxy): array {
+    throw new \RuntimeException('boom Token SECRET123 at host');
+};
+try {
+    (new Client('h', 'SECRET123', 'o1', $boom))->self();
+    check('transport exception is failure', false);
+} catch (ClientException $e) {
+    check('transport exception message has no token', !str_contains($e->getMessage(), 'SECRET123'));
+}
+$leaky = static fn (string $url, array $headers, array $proxy): array => ['status' => 401, 'body' => '{"detail":"bad token SECRET123"}', 'headers' => []];
+try {
+    (new Client('h', 'SECRET123', 'o1', $leaky))->self();
+    check('401 with leaky body is failure', false);
+} catch (ClientException $e) {
+    check('401 message has no token but keeps status', !str_contains($e->getMessage(), 'SECRET123') && str_contains($e->getMessage(), '401'));
 }
 
 done();

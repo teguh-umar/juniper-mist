@@ -39,7 +39,19 @@ if ($path === '/api/v1/orgs/o1/stats/devices') {
     echo 'this is not json';
     return true;
 }
-http_response_code(404);
+if ($path === '/api/v1/orgs/capped/inventory') {
+    // Claims 5 rows but serves 2 per page and stops after page 2 (Mist capping `limit`).
+    $page = (int) ($_GET['page'] ?? 1);
+    header('Content-Type: application/json');
+    header('X-Page-Total: 5');
+    echo $page <= 2 ? '[{"id":"c1"},{"id":"c2"}]' : '[]';
+    return true;
+}
+if ($path === '/api/v1/orgs/emptyobj/inventory') {
+    header('Content-Type: application/json');
+    echo '{}';
+    return true;
+}http_response_code(404);
 header('Content-Type: text/html');
 echo "<!doctype html><html><body><h1>Not Found</h1></body></html>";
 return true;

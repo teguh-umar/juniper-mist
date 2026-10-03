@@ -47,11 +47,19 @@ final class Resolver
             $state = $this->lookup->linkState($itemtype, $items_id);
             if ($state === 'live') {
                 $owner = $this->lookup->owner($itemtype, $items_id) ?? ['itemtype' => $itemtype, 'items_id' => $items_id, 'is_dynamic' => true, 'autoupdatesystems_id' => $this->mist_aus_id];
+                if ($this->isOtherSource($owner)) {
+                    // Another inventory source took the asset: keep our stored link so we never re-create.
+                    return self::d('none', State::REVIEW, State::R_OTHER_SOURCE, $source, $itemtype, $items_id);
+                }
                 return $this->linkTo($owner, $source !== '' ? $source : State::S_CREATED);
             }
             if ($state === 'trashed') {
                 return self::d('none', State::TRASHED, '', $source, $itemtype, $items_id);
             }
+        }
+
+        if (!empty($device['is_manual']) && $items_id <= 0) {
+            $unpin = true; // stale manual flag with no pinned asset
         }
 
         $serial = trim((string) ($device['serial'] ?? ''));

@@ -99,7 +99,7 @@ final class Client implements MistSource
 
     /**
      * Follows `page`. When Mist sends X-Page-Total (first page), fetches until that many rows
-     * are collected and throws if a page comes back short/empty before then (Mist may cap
+     * are collected and throws only if a page comes back empty before then (a short page is fine, Mist may cap
      * `limit`). Without the header, stops at the first page shorter than the limit. A failure
      * on ANY page throws: a partial list must never reach DeviceSync (hub §4).
      *
@@ -128,7 +128,7 @@ final class Client implements MistSource
                 if (count($all) >= $total) {
                     return $all;
                 }
-                if (count($rows) < $this->page_limit) {
+                if (count($rows) === 0) {
                     throw new ClientException(sprintf('Mist %s returned %d of %d rows; refusing a partial list', $path, count($all), $total));
                 }
                 continue;
@@ -177,6 +177,7 @@ final class Client implements MistSource
         }
         return [$data, array_change_key_case((array) ($response['headers'] ?? []), CASE_LOWER), $response['body']];
     }
+
     private function redact(string $text): string
     {
         return $this->token === '' ? $text : str_replace($this->token, '***', $text);

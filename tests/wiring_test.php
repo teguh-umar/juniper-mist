@@ -1,0 +1,23 @@
+<?php
+
+require __DIR__ . '/bootstrap.php';
+
+$src = (string) file_get_contents(MIST_ROOT . '/setup.php');
+check('csrf compliant', str_contains($src, "\$PLUGIN_HOOKS['csrf_compliant']['mist'] = true"));
+check('token secured via core', str_contains($src, "\$PLUGIN_HOOKS['secured_configs']['mist'] = \\GlpiPlugin\\Mist\\Config::SECURED"));
+check('rights tab on Profile', str_contains($src, "registerClass(\\GlpiPlugin\\Mist\\Profile::class, ['addtabon' => ['Profile']])"));
+check('own sector (array-of-classes form)', str_contains($src, "\$PLUGIN_HOOKS['menu_toadd']['mist'] = ['mist' => [\\GlpiPlugin\\Mist\\Menu::class]]"));
+check('ConfigTab loaded without autoloader', str_contains($src, "class_exists(\\GlpiPlugin\\Pgnsuite\\ConfigTab::class, false)"));
+check('ConfigTab hook to SuiteConfig::section', str_contains($src, "\\GlpiPlugin\\Mist\\SuiteConfig::class . '::section'"));
+check('no AssetTab registration before Plan 2', !str_contains($src, 'AssetTab::register('));
+check('no class_exists filtering of asset types at init', !preg_match('/class_exists\(\$/', $src));
+
+$sc = (string) file_get_contents(MIST_ROOT . '/tools/selfcheck.php');
+check('selfcheck boots the Kernel (not inc/includes.php)', str_contains($sc, '(new \\Glpi\\Kernel\\Kernel())->boot()') && !str_contains($sc, 'inc/includes.php'));
+
+$checks = (string) file_get_contents(MIST_ROOT . '/src/SelfCheck.php');
+foreach (['schema/tables', 'rights/registered', 'rights/super-admin-full', 'cron/device-sync', 'autoupdate/row', 'config/token-secured', 'suite/lib-shas', 'itemtypes/loadable', 'itemtypes/capabilities', 'lookup/smoke', 'mist/connection'] as $name) {
+    check("selfcheck has {$name}", str_contains($checks, "'{$name}'"));
+}
+
+done();

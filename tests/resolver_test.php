@@ -113,4 +113,31 @@ $l->taken = false;
 $d = $r->decide($dev, true, $NE);
 check('8: nothing found -> create', $d['action'] === 'create' && $d['state'] === State::LINKED && $d['source'] === State::S_CREATED && $d['itemtype'] === $NE);
 
+// Fix round 1
+$l = new FakeLookup();
+$r = new Resolver($l, MIST);
+$l->state["{$NE}#4"] = 'live';
+$l->owners["{$NE}#4"] = owner($NE, 4, true, 3);
+$linked = ['itemtype' => $NE, 'items_id' => 4, 'match_source' => State::S_CREATED] + $dev;
+$d = $r->decide($linked, true, $NE);
+check('4: linked asset taken by another source -> review/other_source, link and source kept', $d['action'] === 'none' && $d['state'] === State::REVIEW && $d['reason'] === State::R_OTHER_SOURCE && $d['items_id'] === 4 && $d['itemtype'] === $NE && $d['source'] === State::S_CREATED);
+
+$l->owners["{$NE}#4"] = owner($NE, 4, true, MIST);
+$d = $r->decide($linked, true, $NE);
+check('4: unpin is false on a rule-4 live update', $d['action'] === 'update' && $d['unpin'] === false);
+
+$l2 = new FakeLookup();
+$r2 = new Resolver($l2, MIST);
+$d = $r2->decide($dev, true, $NE);
+check('8: unpin is false on a normal create', $d['action'] === 'create' && $d['unpin'] === false);
+
+$d = $r2->decide(['is_manual' => 1, 'items_id' => 0] + $dev, true, $NE);
+check('manual flag without a link -> cleared via unpin, then create', $d['action'] === 'create' && $d['unpin'] === true);
+
+$l3 = new FakeLookup();
+$r3 = new Resolver($l3, MIST);
+$l3->serial['S1'] = [owner($NE, 1, false, 0), owner($NE, 2, false, 0)];
+$d = $r3->decide(['itemtype' => $NE, 'items_id' => 9, 'is_manual' => 1, 'match_source' => State::S_MANUAL] + $dev, true, $NE);
+check('purged pin then serial_multi -> review with unpin true', $d['state'] === State::REVIEW && $d['reason'] === State::R_SERIAL_MULTI && $d['unpin'] === true);
+
 done();

@@ -311,11 +311,13 @@ Dievaluasi berurutan, aturan pertama yang cocok yang dipakai. "Aset hidup" berar
   menambah riwayat).
 - **Adopsi (D13):** saat Mist pertama kali menautkan aset yang bukan buatan Mist:
   - hanya field yang **kosong** di GLPI yang diisi;
-  - field yang berbeda disimpan di `adoption_diff` dan tampil sebagai sinyal;
+  - field yang berbeda disimpan di `adoption_diff`, tampil sebagai sinyal, **dan dikunci lewat
+    `glpi_lockedfields` core** (bukan mekanisme sendiri), supaya sinkron berikutnya tidak
+    menimpanya. Teknisi juga bisa membuka kunci itu dari tab "Locked fields" GLPI;
   - setelah itu aset ditulis dengan `is_dynamic = 1` dan sumber Juniper Mist, sehingga aturan
     normal berlaku;
-  - tombol **"Pakai nilai Mist"** (hak UPDATE) menulis nilai dari `adoption_diff` lalu
-    mengosongkannya.
+  - tombol **"Pakai nilai Mist"** (hak UPDATE) menghapus kunci field tersebut, menulis nilai
+    Mist, lalu mengosongkan `adoption_diff`.
 - **Pin manual** dari halaman Devices langsung men-set `is_manual = 1` (aturan hub §4: koreksi
   manusia mengunci barisnya sendiri). "Lepas pin" mengembalikan perangkat ke Resolver pada
   sinkron berikutnya. Pin ke aset yang bukan buatan Mist mengikuti aturan adopsi.
@@ -515,8 +517,11 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
    daftar lengkap jenis alarm untuk konstanta classifier §7b. Diprobe sebelum Plan 2.
 5c. **Batas panggilan:** pada mode cepat (tiap 10 menit, 2–3 panggilan) penggunaan jauh di bawah
    sekitar 5.000 panggilan/jam. Dicatat di log untuk dipantau.
-6. **Bentuk `uptime` dan `last_seen`** (detik/epoch) dan apakah stats switch punya
-   `num_clients`. Dibaca dari probe kedua sebelum parser ditulis.
+6. ~~Bentuk `uptime` dan `last_seen`~~ **Terjawab (probe 2026-10-03):** `uptime` = detik
+   (integer), `last_seen` = epoch detik (integer); MAC 12 hex huruf kecil tanpa pemisah di
+   inventory dan stats; `id` inventory = `id` stats; `version` AP mis. `0.12.27458`, switch mis.
+   `24.4R1-S2.15`; 6 switch tidak punya data stats sama sekali (`ip`, `version`, `uptime` kosong).
+   `num_clients` switch belum dicek (Plan 2).
 7. Kapabilitas definisi **Security** (hanya relevan kalau gateway Mist muncul).
 
 ## 14. Pengujian dan rilis

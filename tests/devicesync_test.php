@@ -68,7 +68,9 @@ final class Gw implements AssetGateway
     public array $assets = [];   // "T#id" => ['values' => [...], 'locked' => [...]]
     public int $next = 100;
     public array $failCreate = [];
-    public function current(string $t, int $id): array { return $this->assets["{$t}#{$id}"]; }
+    public bool $failUpdate = false;
+    public array $throwCurrent = [];   // item ids whose current() throws RuntimeException
+    public function current(string $t, int $id): array { if (in_array($id, $this->throwCurrent, true)) { throw new \RuntimeException('boom'); } return $this->assets["{$t}#{$id}"]; }
     public function create(string $t, array $base, array $write): int
     {
         if (in_array($base['serial'], $this->failCreate, true)) { throw new AssetWriteException('mandatory field missing'); }
@@ -80,6 +82,7 @@ final class Gw implements AssetGateway
     public function update(string $t, int $id, array $write, bool $own): void
     {
         $this->calls[] = ['update', $t, $id, $write, $own];
+        if ($this->failUpdate) { throw new AssetWriteException('update refused'); }
         $this->assets["{$t}#{$id}"]['values'] = $write + $this->assets["{$t}#{$id}"]['values'];
     }
     public function lock(string $t, int $id, array $keys): void
@@ -140,7 +143,7 @@ $s->inv = [inv('5', 'switch', 's1', 'S5')];
 $l->serial['S5'] = [['itemtype' => NE, 'items_id' => 55, 'is_dynamic' => false, 'autoupdatesystems_id' => 0]];
 $l->live[NE . '#55'] = 'live';
 $l->owners[NE . '#55'] = ['itemtype' => NE, 'items_id' => 55, 'is_dynamic' => false, 'autoupdatesystems_id' => 0];
-$g->assets[NE . '#55'] = ['values' => ['name' => 'SW Lobby', 'model' => '', 'type' => 'Switch', 'network' => '', 'firmware' => '', 'location' => ''], 'locked' => []];
+$g->assets[NE . '#55'] = ['values' => ['name' => 'SW Lobby', 'model' => '', 'type' => 'Switch', 'network' => '', 'firmware' => '', 'location' => '', '_entities_id' => '3'], 'locked' => []];
 $c = make($s, $si, $d, $l, $g)->run('2026-10-03 10:00:00');
 $upd = array_values(array_filter($g->calls, static fn ($x) => $x[0] === 'update'));
 check('adoption takes ownership and fills empty fields only', $upd[0][2] === 55 && $upd[0][4] === true && !isset($upd[0][3]['name']) && $upd[0][3]['model'] === 'EX4100-24P');
@@ -153,6 +156,7 @@ $g->calls = [];
 make($s, $si, $d, $l, $g)->run('2026-10-03 11:00:00');
 $upd = array_values(array_filter($g->calls, static fn ($x) => $x[0] === 'update'));
 check('second sync leaves adopted value', $upd === [] || !isset($upd[0][3]['name']));
+check('second sync keeps the stored adoption diff', ($d->rows['id-5']['adoption_diff']['name']['glpi'] ?? '') === 'SW Lobby' && $d->rows['id-5']['is_adopted'] === 1);
 
 // --- write failure -> pending, others continue
 $s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
@@ -162,16 +166,45 @@ $c = make($s, $si, $d, $l, $g)->run('2026-10-03 10:00:00');
 check('failed write -> pending with message', $d->rows['id-7']['match_state'] === State::PENDING && str_contains($d->rows['id-7']['last_error'], 'mandatory'));
 check('other devices still processed', $d->rows['id-8']['match_state'] === State::LINKED && $c['pending'] === 1 && $c['created'] === 1);
 
-// --- site moved in Mist -> signal, entity not changed
+// --- asset left in the old entity -> entity signal, persists across runs, never moves the asset
 $s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
 $si->map['s3'] = ['entities_id' => 4, 'locations_id' => 0, 'is_missing' => false];
 $s->inv = [inv('9', 'switch', 's3', 'S9')];
 $d->rows['id-9'] = ['device_key' => 'id-9', 'site_key' => 's1', 'itemtype' => NE, 'items_id' => 90, 'match_state' => State::LINKED, 'match_source' => State::S_CREATED, 'is_manual' => 0, 'is_adopted' => 0, 'adoption_diff' => [], 'signals' => [], 'review_reason' => '', 'last_error' => ''];
 $l->live[NE . '#90'] = 'live';
 $l->owners[NE . '#90'] = ['itemtype' => NE, 'items_id' => 90, 'is_dynamic' => true, 'autoupdatesystems_id' => MIST];
-$g->assets[NE . '#90'] = ['values' => ['name' => 'dev9', 'model' => 'EX4100-24P', 'type' => 'Switch', 'network' => '', 'firmware' => '', 'location' => ''], 'locked' => []];
+$g->assets[NE . '#90'] = ['values' => ['name' => 'dev9', 'model' => 'EX4100-24P', 'type' => 'Switch', 'network' => '', 'firmware' => '', 'location' => '', '_entities_id' => '2'], 'locked' => []];
 make($s, $si, $d, $l, $g)->run('2026-10-03 10:00:00');
-check('site change becomes a signal', isset($d->rows['id-9']['signals']['site']));
-check('site change never re-creates or moves the asset', array_filter($g->calls, static fn ($x) => $x[0] === 'create') === []);
+check('entity mismatch becomes a signal', ($d->rows['id-9']['signals']['entity'] ?? null) === ['glpi' => '2', 'mist' => '4']);
+check('entity signal never re-creates or moves the asset', array_filter($g->calls, static fn ($x) => $x[0] === 'create') === []);
+make($s, $si, $d, $l, $g)->run('2026-10-03 11:00:00');
+check('entity signal still present on the next run', isset($d->rows['id-9']['signals']['entity']));
+$g->assets[NE . '#90']['values']['_entities_id'] = '4';
+make($s, $si, $d, $l, $g)->run('2026-10-03 12:00:00');
+check('entity signal clears once the entity matches', !isset($d->rows['id-9']['signals']['entity']));
 
+// --- lock before ownership; a failing update keeps the adoption record
+$s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
+$s->inv = [inv('5', 'switch', 's1', 'S5')];
+$l->serial['S5'] = [['itemtype' => NE, 'items_id' => 55, 'is_dynamic' => false, 'autoupdatesystems_id' => 0]];
+$l->live[NE . '#55'] = 'live';
+$l->owners[NE . '#55'] = ['itemtype' => NE, 'items_id' => 55, 'is_dynamic' => false, 'autoupdatesystems_id' => 0];
+$g->assets[NE . '#55'] = ['values' => ['name' => 'SW Lobby', 'model' => '', 'type' => 'Switch', 'network' => '', 'firmware' => '', 'location' => '', '_entities_id' => '3'], 'locked' => []];
+$g->failUpdate = true;
+$c = make($s, $si, $d, $l, $g)->run('2026-10-03 10:00:00');
+$kinds = array_column($g->calls, 0);
+check('lock happens before the ownership update', array_search('lock', $kinds, true) !== false && array_search('lock', $kinds, true) < array_search('update', $kinds, true));
+check('failed adoption update -> pending, diff and flag kept, adopted asset still linked',
+    $d->rows['id-5']['match_state'] === State::PENDING && isset($d->rows['id-5']['adoption_diff']['name']) && $d->rows['id-5']['is_adopted'] === 1 && $d->rows['id-5']['items_id'] === 55 && $c['pending'] === 1);
+
+// --- any Throwable is a per-device failure, the run completes
+$s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
+$s->inv = [inv('6', 'switch', 's1', 'S6'), inv('8', 'switch', 's1', 'S8')];
+$d->rows['id-6'] = ['device_key' => 'id-6', 'site_key' => 's1', 'itemtype' => NE, 'items_id' => 60, 'match_state' => State::LINKED, 'match_source' => State::S_CREATED, 'is_manual' => 0, 'is_adopted' => 0, 'adoption_diff' => [], 'signals' => [], 'review_reason' => '', 'last_error' => ''];
+$l->live[NE . '#60'] = 'live';
+$l->owners[NE . '#60'] = ['itemtype' => NE, 'items_id' => 60, 'is_dynamic' => true, 'autoupdatesystems_id' => MIST];
+$g->throwCurrent = [60];
+$c = make($s, $si, $d, $l, $g)->run('2026-10-03 10:00:00');
+check('RuntimeException -> that device pending, link kept', $d->rows['id-6']['match_state'] === State::PENDING && $d->rows['id-6']['items_id'] === 60 && str_contains($d->rows['id-6']['last_error'], 'boom'));
+check('next device still created and missing still marked', $d->rows['id-8']['match_state'] === State::LINKED && $d->missingCalls === [['id-6', 'id-8']]);
 done();

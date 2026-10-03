@@ -1,0 +1,45 @@
+<?php
+
+use GlpiPlugin\Mist\Device;
+use GlpiPlugin\Mist\RightDefinition;
+
+include('../../../inc/includes.php');
+
+$device = new Device();
+$id     = (int) ($_POST['id'] ?? 0);
+
+if (isset($_POST['pin'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $error = $device->pin($id, (string) ($_POST['itemtype'] ?? ''), (int) ($_POST['items_id'] ?? 0));
+    Session::addMessageAfterRedirect($error === null ? __s('Pinned. The asset is written at the next sync (scheduled now).', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
+    Html::back();
+}
+if (isset($_POST['unpin'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $device->unpin($id);
+    Session::addMessageAfterRedirect(__s('Manual pin removed; the next sync resolves the device again.', 'mist'));
+    Html::back();
+}
+if (isset($_POST['apply_mist'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $error = $device->applyMistValues($id);
+    Session::addMessageAfterRedirect($error === null ? __s('Mist values written to the asset.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
+    Html::back();
+}
+if (isset($_POST['retry'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $device->retry($id);
+    Session::addMessageAfterRedirect(__s('Sync scheduled; it runs within a minute.', 'mist'));
+    Html::back();
+}
+
+Session::checkRight(RightDefinition::MONITORING, READ);
+
+$get_id = (int) ($_GET['id'] ?? 0);
+if ($get_id <= 0) {
+    // Devices come from the sync only - there is no add form.
+    Html::redirect(Device::getSearchURL());
+}
+
+$menus = ['central' => ['mist', 'device'], 'helpdesk' => []];
+Device::displayFullPageForItem($get_id, $menus, []);

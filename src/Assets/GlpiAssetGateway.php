@@ -21,6 +21,18 @@ final class GlpiAssetGateway implements AssetGateway
     {
     }
 
+    /** Designation of Mist's DeviceFirmware row. ONE rule with isMistFirmware(): never bare "Juniper". */
+    public static function firmwareDesignation(string $model): string
+    {
+        return 'Juniper ' . ($model !== '' ? $model : 'device');
+    }
+
+    /** Is this DeviceFirmware row the one Mist writes (see firmwareDesignation())? */
+    public static function isMistFirmware(string $designation): bool
+    {
+        return str_starts_with($designation, 'Juniper ');
+    }
+
     public function current(string $itemtype, int $items_id): array
     {
         $item = $this->load($itemtype, $items_id);
@@ -33,7 +45,8 @@ final class GlpiAssetGateway implements AssetGateway
             'location' => (int) ($item->fields['locations_id'] ?? 0) > 0 ? (string) $item->fields['locations_id'] : '',
         ];
         $locked = [];
-        $names  = (new \Lockedfield())->getLockedNames($itemtype, $items_id);
+        // Core cleanLockeds() queries by $this->getType() (CommonDBTM.php:1848), so lock by the item's type.
+        $names  = (new \Lockedfield())->getLockedNames($item->getType(), $items_id);
         foreach ($this->fieldMap($item) as $key => $field) {
             if (in_array($field, $names, true)) {
                 $locked[] = $key;
@@ -71,7 +84,11 @@ final class GlpiAssetGateway implements AssetGateway
         if (count($input) > 2 && !$item->update($input)) {
             throw new AssetWriteException("GLPI refused to update {$itemtype} #{$items_id}");
         }
-        $this->writeRelations($itemtype, $items_id, (int) $item->fields['entities_id'], $write, $write['model'] ?? $this->current($itemtype, $items_id)['values']['model']);
+        $model = $write['model'] ?? '';
+        if (isset($write['firmware']) && !isset($write['model'])) {
+            $model = $this->dropdownName($item->getModelClass(), (int) ($item->fields[(string) $item->getModelForeignKeyField()] ?? 0));
+        }
+        $this->writeRelations($itemtype, $items_id, (int) $item->fields['entities_id'], $write, $model);
     }
 
     public function lock(string $itemtype, int $items_id, array $keys): void
@@ -79,11 +96,14 @@ final class GlpiAssetGateway implements AssetGateway
         $item  = $this->load($itemtype, $items_id);
         $map   = $this->fieldMap($item);
         $lock  = new \Lockedfield();
-        $have  = $lock->getLockedNames($itemtype, $items_id);
+        $type  = $item->getType();
+        $have  = $lock->getLockedNames($type, $items_id);
         foreach ($keys as $key) {
             $field = $map[$key] ?? null;
             if ($field !== null && !in_array($field, $have, true)) {
-                $lock->add(['itemtype' => $itemtype, 'items_id' => $items_id, 'field' => $field, 'is_global' => 0]);
+                if ((int) $lock->add(['itemtype' => $type, 'items_id' => $items_id, 'field' => $field, 'is_global' => 0]) <= 0) {
+                    throw new AssetWriteException("GLPI refused to lock field {$field} of {$type} #{$items_id}");
+                }
             }
         }
     }
@@ -98,7 +118,7 @@ final class GlpiAssetGateway implements AssetGateway
             if ($field === null) {
                 continue;
             }
-            foreach ($lock->find(['itemtype' => $itemtype, 'items_id' => $items_id, 'field' => $field, 'is_global' => 0]) as $row) {
+            foreach ($lock->find(['itemtype' => $item->getType(), 'items_id' => $items_id, 'field' => $field, 'is_global' => 0]) as $row) {
                 $lock->delete(['id' => $row['id']], true);
             }
         }
@@ -169,26 +189,32 @@ final class GlpiAssetGateway implements AssetGateway
         } else {
             $port_id = (int) array_key_first($rows);
             if ((string) $rows[$port_id]['mac'] !== $mac) {
-                $port->update(['id' => $port_id, 'mac' => $mac, 'is_dynamic' => 1]);
+                if (!$port->update(['id' => $port_id, 'mac' => $mac, 'is_dynamic' => 1])) {
+                    throw new AssetWriteException("GLPI refused to update the network port MAC of {$itemtype} #{$items_id}");
+                }
             }
         }
 
         $nn   = new \NetworkName();
         $name = $nn->find(['itemtype' => 'NetworkPort', 'items_id' => $port_id, 'is_deleted' => 0], [], 1);
         if ($name === []) {
-            $nn->add(['itemtype' => 'NetworkPort', 'items_id' => $port_id, 'entities_id' => $entities_id, 'name' => '', 'is_dynamic' => 1, '_ipaddresses' => [-1 => $ip]]);
+            if ((int) $nn->add(['itemtype' => 'NetworkPort', 'items_id' => $port_id, 'entities_id' => $entities_id, 'name' => '', 'is_dynamic' => 1, '_ipaddresses' => [-1 => $ip]]) <= 0) {
+                throw new AssetWriteException("GLPI refused the network name (IP {$ip}) of {$itemtype} #{$items_id}");
+            }
             return;
         }
         $nn_id = (int) array_key_first($name);
         $ips   = (new \IPAddress())->find(['itemtype' => 'NetworkName', 'items_id' => $nn_id, 'is_deleted' => 0], [], 1);
         $key   = $ips === [] ? -1 : (int) array_key_first($ips);
         // entities_id is read by FQDNLabel::prepareIPNetworkFromInput() for IPv4 (FQDNLabel.php:165).
-        $nn->update(['id' => $nn_id, 'entities_id' => (int) $name[$nn_id]['entities_id'], 'is_dynamic' => 1, '_ipaddresses' => [$key => $ip]]);
+        if (!$nn->update(['id' => $nn_id, 'entities_id' => (int) $name[$nn_id]['entities_id'], 'is_dynamic' => 1, '_ipaddresses' => [$key => $ip]])) {
+            throw new AssetWriteException("GLPI refused to update the network name (IP {$ip}) of {$itemtype} #{$items_id}");
+        }
     }
 
     private function writeFirmware(string $itemtype, int $items_id, int $entities_id, string $model, string $version): void
     {
-        $designation = trim('Juniper ' . $model);
+        $designation = self::firmwareDesignation($model);
         $fw = new \DeviceFirmware();
         $found = $fw->find(['designation' => $designation, 'version' => $version], [], 1);
         $fw_id = $found !== [] ? (int) array_key_first($found) : (int) $fw->add([
@@ -204,14 +230,16 @@ final class GlpiAssetGateway implements AssetGateway
         $link = new \Item_DeviceFirmware();
         foreach ($link->find(['itemtype' => $itemtype, 'items_id' => $items_id, 'is_deleted' => 0]) as $row) {
             $other = new \DeviceFirmware();
-            if ($other->getFromDB((int) $row['devicefirmwares_id']) && str_starts_with((string) $other->fields['designation'], 'Juniper ')) {
-                if ((int) $row['devicefirmwares_id'] !== $fw_id) {
-                    $link->update(['id' => $row['id'], 'devicefirmwares_id' => $fw_id, 'is_dynamic' => 1]);
+            if ($other->getFromDB((int) $row['devicefirmwares_id']) && self::isMistFirmware((string) $other->fields['designation'])) {
+                if ((int) $row['devicefirmwares_id'] !== $fw_id && !$link->update(['id' => $row['id'], 'devicefirmwares_id' => $fw_id, 'is_dynamic' => 1])) {
+                    throw new AssetWriteException("GLPI refused to update the firmware link of {$itemtype} #{$items_id}");
                 }
                 return;
             }
         }
-        $link->add(['itemtype' => $itemtype, 'items_id' => $items_id, 'devicefirmwares_id' => $fw_id, 'entities_id' => $entities_id, 'is_dynamic' => 1]);
+        if ((int) $link->add(['itemtype' => $itemtype, 'items_id' => $items_id, 'devicefirmwares_id' => $fw_id, 'entities_id' => $entities_id, 'is_dynamic' => 1]) <= 0) {
+            throw new AssetWriteException("GLPI refused to link firmware {$designation} {$version} to {$itemtype} #{$items_id}");
+        }
     }
 
     private function currentNetwork(string $itemtype, int $items_id): string
@@ -235,7 +263,7 @@ final class GlpiAssetGateway implements AssetGateway
     {
         foreach ((new \Item_DeviceFirmware())->find(['itemtype' => $itemtype, 'items_id' => $items_id, 'is_deleted' => 0]) as $row) {
             $fw = new \DeviceFirmware();
-            if ($fw->getFromDB((int) $row['devicefirmwares_id']) && str_starts_with((string) $fw->fields['designation'], 'Juniper ')) {
+            if ($fw->getFromDB((int) $row['devicefirmwares_id']) && self::isMistFirmware((string) $fw->fields['designation'])) {
                 return (string) $fw->fields['version'];
             }
         }

@@ -51,6 +51,14 @@ if ($path === '/api/v1/orgs/emptyobj/inventory') {
     header('Content-Type: application/json');
     echo '{}';
     return true;
+}
+if ($path === '/api/v1/orgs/servercap/inventory') {
+    // Server ignores limit and serves at most 2 rows per page; 5 in total.
+    $page = (int) ($_GET['page'] ?? 1);
+    header('Content-Type: application/json');
+    header('X-Page-Total: 5');
+    echo match ($page) { 1 => '[{"id":"s1"},{"id":"s2"}]', 2 => '[{"id":"s3"},{"id":"s4"}]', 3 => '[{"id":"s5"}]', default => '[]' };
+    return true;
 }http_response_code(404);
 header('Content-Type: text/html');
 echo "<!doctype html><html><body><h1>Not Found</h1></body></html>";

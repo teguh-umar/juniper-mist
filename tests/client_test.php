@@ -82,6 +82,8 @@ try {
     } catch (ClientException $e) {
         check('X-Page-Total not reached is failure', str_contains($e->getMessage(), 'partial list'));
     }
+    $capped = (new Client($base, 'GOODTOKEN', 'servercap', null, [], 10, 1000))->inventory();
+    check('server-capped short non-empty pages keep paging to X-Page-Total', count($capped) === 5 && $capped[4]['id'] === 's5');
     try {
         (new Client($base, 'GOODTOKEN', 'emptyobj', null, [], 10, 2))->inventory();
         check('{} where a list is expected is failure', false);

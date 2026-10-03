@@ -43,6 +43,8 @@ final class GlpiAssetGateway implements AssetGateway
             'network'  => $this->currentNetwork($itemtype, $items_id),
             'firmware' => $this->currentFirmware($itemtype, $items_id),
             'location' => (int) ($item->fields['locations_id'] ?? 0) > 0 ? (string) $item->fields['locations_id'] : '',
+            // Not a catalog key (AssetPlanner iterates FieldCatalog::KEYS only): DeviceSync reads it for the entity signal.
+            '_entities_id' => (string) (int) ($item->fields['entities_id'] ?? 0),
         ];
         $locked = [];
         // Core cleanLockeds() queries by $this->getType() (CommonDBTM.php:1848), so lock by the item's type.

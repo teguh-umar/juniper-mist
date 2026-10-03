@@ -4,7 +4,6 @@ namespace GlpiPlugin\Mist\Sync;
 
 use GlpiPlugin\Mist\Assets\AssetGateway;
 use GlpiPlugin\Mist\Assets\AssetPlanner;
-use GlpiPlugin\Mist\Assets\AssetWriteException;
 use GlpiPlugin\Mist\Matching\Resolver;
 use GlpiPlugin\Mist\Mist\MistSource;
 use GlpiPlugin\Mist\Mist\Parsers;
@@ -97,9 +96,7 @@ final class DeviceSync
         $decision   = $this->resolver->decide($dev + $link, $mapped, $target);
 
         $signals = [];
-        if (($row['site_key'] ?? '') !== '' && $row['site_key'] !== $dev['site_key'] && $link['items_id'] > 0) {
-            $signals['site'] = ['glpi' => (string) $row['site_key'], 'mist' => (string) $dev['site_key']];
-        }
+
 
         $out = $dev + [
             'itemtype'         => $decision['itemtype'],
@@ -141,27 +138,43 @@ final class DeviceSync
                 $current   = $this->gateway->current($decision['itemtype'], $decision['items_id']);
                 $mode      = $decision['adopt'] ? 'adopt' : 'update';
                 $plan = AssetPlanner::plan($mode, $desired, $current['values'], $this->enabled, $supported, $mode === 'adopt' ? [] : $link['adoption_diff'], $current['locked']);
-                if ($plan['write'] !== [] || $decision['adopt']) {
-                    $this->gateway->update($decision['itemtype'], $decision['items_id'], $plan['write'], $decision['adopt']);
+                // The asset stays where it is; a different Mist-mapped entity is only reported, and it persists until they match.
+                $asset_entity = (int) ($current['values']['_entities_id'] ?? 0);
+                if ($asset_entity !== (int) $site['entities_id']) {
+                    $signals['entity'] = ['glpi' => (string) $asset_entity, 'mist' => (string) (int) $site['entities_id']];
                 }
-                if ($plan['lock'] !== []) {
-                    $this->gateway->lock($decision['itemtype'], $decision['items_id'], $plan['lock']);
-                }
-                $out['adoption_diff'] = $plan['adoption_diff'];
-                $out['signals']       = $plan['signals'] + $signals;
+                $out['signals'] = $plan['signals'] + $signals;
                 if ($decision['adopt']) {
-                    $out['is_adopted'] = 1;
+                    // Lock first: once the asset is Mist-owned, a human value must already be protected and recorded.
+                    if ($plan['lock'] !== []) {
+                        $this->gateway->lock($decision['itemtype'], $decision['items_id'], $plan['lock']);
+                    }
+                    $out['adoption_diff'] = $plan['adoption_diff'];
+                    $out['is_adopted']    = 1;
+                    $this->gateway->update($decision['itemtype'], $decision['items_id'], $plan['write'], true);
                     $count = 'adopted';
                 } else {
+                    if ($plan['write'] !== []) {
+                        $this->gateway->update($decision['itemtype'], $decision['items_id'], $plan['write'], false);
+                    }
+                    if ($plan['lock'] !== []) {
+                        $this->gateway->lock($decision['itemtype'], $decision['items_id'], $plan['lock']);
+                    }
+                    $out['adoption_diff'] = $plan['adoption_diff'];
                     $count = $plan['write'] !== [] ? 'updated' : 'unchanged';
                 }
             }
-        } catch (AssetWriteException $e) {
+        } catch (\Throwable $e) {
+            // Any failure is this device's alone: the run must finish and reach markMissing.
             $this->errors[] = $dev['device_key'] . ': ' . $e->getMessage();
             $out['match_state'] = State::PENDING;
             $out['last_error']  = $e->getMessage();
-            $out['itemtype']    = $link['itemtype'];
-            $out['items_id']    = $link['items_id'];
+            if ($decision['action'] === 'create') {
+                // Nothing was created: fall back to the stored link. An update's asset exists, so its link stays.
+                $out['itemtype']     = $link['itemtype'];
+                $out['items_id']     = $link['items_id'];
+                $out['match_source'] = $link['match_source'];
+            }
             $count = 'pending';
         }
         return ['row' => $out, 'count' => $count];

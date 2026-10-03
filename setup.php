@@ -43,5 +43,27 @@ function plugin_mist_check_config()
 
 function plugin_init_mist()
 {
-    // Wired in Task 14.
+    global $PLUGIN_HOOKS;
+
+    // GLPI 11's CheckCsrfListener validates + consumes CSRF tokens - never checkCSRF() ourselves.
+    $PLUGIN_HOOKS['csrf_compliant']['mist'] = true;
+
+    // Core encrypts these on write (GLPIKey::getConfigs maps them to plugin:mist).
+    $PLUGIN_HOOKS['secured_configs']['mist'] = \GlpiPlugin\Mist\Config::SECURED;
+
+    \Plugin::registerClass(\GlpiPlugin\Mist\Profile::class, ['addtabon' => ['Profile']]);
+
+    // Array-of-classes value is mandatory for a NEW sector (hub §4).
+    $PLUGIN_HOOKS['menu_toadd']['mist'] = ['mist' => [\GlpiPlugin\Mist\Menu::class]];
+
+    // Shared "PGN Suite" tab on Setup > General (hub §5). class_exists(..., false) skips the
+    // autoloader, which would look for a nonexistent plugins/pgnsuite/.
+    if (!class_exists(\GlpiPlugin\Pgnsuite\ConfigTab::class, false)) {
+        require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';
+    }
+    \GlpiPlugin\Pgnsuite\ConfigTab::register();
+    $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['mist'] =
+        \GlpiPlugin\Mist\SuiteConfig::class . '::section';
+
+    // lib/pgnsuite/AssetTab.php ships byte-identical, but the Monitoring section is Plan 2.
 }

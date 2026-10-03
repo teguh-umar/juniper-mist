@@ -20,4 +20,6 @@ foreach (['schema/tables', 'rights/registered', 'rights/super-admin-full', 'cron
     check("selfcheck has {$name}", str_contains($checks, "'{$name}'"));
 }
 
+check('selfcheck asserts token decryptable', str_contains($checks, 'Config::token() !== \'\''));
+
 done();

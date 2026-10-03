@@ -47,6 +47,7 @@ final class SelfCheck
                 self::assert((new \GLPIKey())->isConfigSecured(Config::CONTEXT, 'api_token'), 'api_token is not a secured config');
                 $raw = Config::get('api_token');
                 self::assert($raw !== '', 'Setup > Juniper Mist: no API token stored');
+                self::assert(Config::token() !== '', 'api_token cannot be decrypted with this instance key (stored in clear text or with another key) - re-enter it in Setup');
                 self::assert($raw !== Config::token(), 'api_token is stored in clear text');
             },
             'suite/lib-shas' => static function (): void {

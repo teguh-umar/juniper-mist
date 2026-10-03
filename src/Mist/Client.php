@@ -98,25 +98,40 @@ final class Client implements MistSource
     }
 
     /**
-     * Follows `page` until a page shorter than the limit. A failure on ANY page throws:
-     * a partial list must never reach DeviceSync (hub §4).
+     * Follows `page`. When Mist sends X-Page-Total (first page), fetches until that many rows
+     * are collected and throws if a page comes back short/empty before then (Mist may cap
+     * `limit`). Without the header, stops at the first page shorter than the limit. A failure
+     * on ANY page throws: a partial list must never reach DeviceSync (hub §4).
      *
      * @param array<string, string> $query
      * @return list<array<string, mixed>>
      */
     private function getAllPages(string $path, array $query): array
     {
-        $all = [];
+        $all   = [];
+        $total = null;
         for ($page = 1; $page <= 100; $page++) {
-            $rows = $this->getJson($path, $query + ['limit' => (string) $this->page_limit, 'page' => (string) $page]);
-            if (!array_is_list($rows)) {
+            [$rows, $headers, $body] = $this->fetch($path, $query + ['limit' => (string) $this->page_limit, 'page' => (string) $page]);
+            if (!array_is_list($rows) || str_starts_with(ltrim($body), '{')) {
                 throw new ClientException("Mist {$path} has an unexpected shape (expected a list)");
+            }
+            if ($page === 1 && isset($headers['x-page-total']) && ctype_digit(trim((string) $headers['x-page-total']))) {
+                $total = (int) trim((string) $headers['x-page-total']);
             }
             foreach ($rows as $row) {
                 if (!is_array($row)) {
                     throw new ClientException("Mist {$path} has an unexpected shape (row is not an object)");
                 }
                 $all[] = $row;
+            }
+            if ($total !== null) {
+                if (count($all) >= $total) {
+                    return $all;
+                }
+                if (count($rows) < $this->page_limit) {
+                    throw new ClientException(sprintf('Mist %s returned %d of %d rows; refusing a partial list', $path, count($all), $total));
+                }
+                continue;
             }
             if (count($rows) < $this->page_limit) {
                 return $all;
@@ -130,6 +145,15 @@ final class Client implements MistSource
      * @return array<mixed>
      */
     private function getJson(string $path, array $query = []): array
+    {
+        return $this->fetch($path, $query)[0];
+    }
+
+    /**
+     * @param array<string, string> $query
+     * @return array{0: array<mixed>, 1: array<string, string>, 2: string} decoded body, lower-cased headers, raw body
+     */
+    private function fetch(string $path, array $query = []): array
     {
         if ($this->host === '' || $this->token === '') {
             throw new ClientException('Mist host or API token is not configured');
@@ -151,9 +175,8 @@ final class Client implements MistSource
         if (!is_array($data)) {
             throw new ClientException("Mist {$path} response is not JSON");
         }
-        return $data;
+        return [$data, array_change_key_case((array) ($response['headers'] ?? []), CASE_LOWER), $response['body']];
     }
-
     private function redact(string $text): string
     {
         return $this->token === '' ? $text : str_replace($this->token, '***', $text);
@@ -167,6 +190,7 @@ final class Client implements MistSource
     private function curlTransport(string $url, array $headers, array $proxy): array
     {
         $lines = [];
+        $resp_headers = [];
         foreach ($headers as $name => $value) {
             $lines[] = $name . ': ' . $value;
         }
@@ -180,6 +204,13 @@ final class Client implements MistSource
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$resp_headers): int {
+                if (str_contains($line, ':')) {
+                    [$k, $v] = explode(':', $line, 2);
+                    $resp_headers[strtolower(trim($k))] = trim($v);
+                }
+                return strlen($line);
+            },
         ];
         if (($proxy['host'] ?? '') !== '') {
             $opts[CURLOPT_PROXY]     = $proxy['host'];
@@ -197,6 +228,6 @@ final class Client implements MistSource
         }
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
-        return ['status' => $status, 'body' => (string) $body, 'headers' => []];
+        return ['status' => $status, 'body' => (string) $body, 'headers' => $resp_headers];
     }
 }

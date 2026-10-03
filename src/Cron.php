@@ -48,42 +48,53 @@ final class Cron extends \CommonGLPI
             return 0;
         }
 
-        $mapped = array_values(array_filter(array_map([Config::class, 'itemtypeFor'], ItemtypeMap::DEVICE_TYPES)));
-        $lookup = new DbAssetLookup($mapped);
-        $unloadable = $lookup->missingItemtypes();
-
-        $sync = new DeviceSync(
-            self::buildClient(),
-            new DbSiteStore(),
-            new DbDeviceStore(),
-            new Resolver($lookup, (int) Config::get('autoupdatesystems_id')),
-            new GlpiAssetGateway((int) Config::get('autoupdatesystems_id')),
-            static function (string $type) use ($unloadable): string {
-                $t = Config::itemtypeFor($type);
-                return in_array($t, $unloadable, true) ? '' : $t;
-            },
-            [Capabilities::class, 'forItemtype'],
-            Config::enabledFields()
-        );
-
-        $lock = new DbSyncLock();
-        if (!$lock->acquire(0)) {
-            $task->log('another Mist sync is running; skipped');
-            return 0;
-        }
+        $lock       = new DbSyncLock();
+        $locked     = false;
+        $unloadable = [];
         try {
+            $mapped     = array_values(array_filter(array_map([Config::class, 'itemtypeFor'], ItemtypeMap::DEVICE_TYPES)));
+            $lookup     = new DbAssetLookup($mapped);
+            $unloadable = $lookup->missingItemtypes();
+
+            $sync = new DeviceSync(
+                self::buildClient(),
+                new DbSiteStore(),
+                new DbDeviceStore(),
+                new Resolver($lookup, (int) Config::get('autoupdatesystems_id')),
+                new GlpiAssetGateway((int) Config::get('autoupdatesystems_id')),
+                static function (string $type) use ($unloadable): string {
+                    $t = Config::itemtypeFor($type);
+                    return in_array($t, $unloadable, true) ? '' : $t;
+                },
+                [Capabilities::class, 'forItemtype'],
+                Config::enabledFields()
+            );
+
+            if (!$lock->acquire(0)) {
+                $task->log('another Mist sync is running; skipped');
+                return 0;
+            }
+            $locked = true;
             $counts = $sync->run($now);
         } catch (ClientException $e) {
-            // Nothing was written (DeviceSync reads everything first). Leave the last-success timestamp untouched,
-            // so Setup and Monitoring show the data as stale (spec D16).
+            // Nothing was written (DeviceSync reads everything first). Leave the last-success
+            // timestamp untouched, so Setup and Monitoring show the data as stale (spec D16).
             Config::set(['last_sync_status' => 'error: ' . substr($e->getMessage(), 0, 900)]);
-            \Toolbox::logInFile('mist', 'DeviceSync: ' . $e->getMessage() . "\n");
+            \Toolbox::logInFile('mist', 'DeviceSync: ' . $e->getMessage() . "\n", true);
             $task->log($e->getMessage());
             return 0;
+        } catch (\Throwable $e) {
+            // Store, lookup or setup failure: record it the same way, never as a success.
+            $message = get_class($e) . ': ' . $e->getMessage();
+            Config::set(['last_sync_status' => 'error: ' . substr($message, 0, 900)]);
+            \Toolbox::logInFile('mist', 'DeviceSync: ' . $message . "\n", true);
+            $task->log($message);
+            return 0;
         } finally {
-            $lock->release();
+            if ($locked) {
+                $lock->release();
+            }
         }
-
         $problems = [];
         if ($unloadable !== []) {
             $problems[] = 'asset types not loadable here: ' . implode(', ', $unloadable);
@@ -92,14 +103,14 @@ final class Cron extends \CommonGLPI
             $problems[] = $counts['pending'] . ' device(s) could not be written; see files/_log/mist.log';
         }
         foreach ($sync->lastErrors() as $error) {
-            \Toolbox::logInFile('mist', 'DeviceSync write: ' . $error . "\n");
+            \Toolbox::logInFile('mist', 'DeviceSync write: ' . $error . "\n", true);
         }
         Config::set([
             'last_sync_at'     => $now,
             'last_sync_status' => $problems === [] ? 'ok' : substr(implode(' | ', $problems), 0, 900),
             'last_sync_counts' => (string) json_encode($counts),
         ]);
-        \Toolbox::logInFile('mist', 'DeviceSync: ' . self::summary($counts) . "\n");
+        \Toolbox::logInFile('mist', 'DeviceSync: ' . self::summary($counts) . "\n", true);
         $task->addVolume($counts['fetched']);
         $task->log(self::summary($counts));
         return 1;

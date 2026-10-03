@@ -51,7 +51,7 @@ final class DbDeviceStore implements DeviceStore
             $where['NOT'] = ['device_key' => $seen];
         }
         $n = count($DB->request(['SELECT' => ['id'], 'FROM' => self::TABLE, 'WHERE' => $where]));
-        $DB->update(self::TABLE, ['is_missing' => 1, 'missing_since' => $now], $where);
+        $DB->update(self::TABLE, ['is_missing' => 1, 'missing_since' => $now, 'date_mod' => $now], $where);
         return $n;
     }
 

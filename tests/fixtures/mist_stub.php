@@ -1,0 +1,45 @@
+<?php
+
+// Router for `php -S` in client_test.php: records the request, answers like Mist.
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$auth = $_SERVER['HTTP_AUTHORIZATION'] ?? (function_exists('getallheaders') ? (getallheaders()['Authorization'] ?? null) : null);
+file_put_contents(getenv('MIST_STUB_LOG'), json_encode([
+    'method' => $_SERVER['REQUEST_METHOD'],
+    'path'   => $path,
+    'query'  => $_GET,
+    'auth'   => $auth,
+]) . "\n", FILE_APPEND);
+
+if ($auth !== 'Token GOODTOKEN') {
+    http_response_code(401);
+    header('Content-Type: application/json');
+    echo '{"detail":"Invalid token."}';
+    return true;
+}
+if ($path === '/api/v1/self') {
+    header('Content-Type: application/json');
+    echo '{"name":"t","privileges":[{"scope":"org","org_id":"o1","name":"ORG-A","role":"read"},{"scope":"orgsites","org_id":"o1","name":"ORG-A","role":"write"}]}';
+    return true;
+}
+if ($path === '/api/v1/orgs/o1/inventory') {
+    // Two pages of 2 + 1 rows with limit=2.
+    $page = (int) ($_GET['page'] ?? 1);
+    header('Content-Type: application/json');
+    header('X-Page-Total: 3');
+    echo $page === 1 ? '[{"id":"d1","mac":"aa"},{"id":"d2","mac":"bb"}]' : '[{"id":"d3","mac":"cc"}]';
+    return true;
+}
+if ($path === '/api/v1/orgs/o1/sites') {
+    header('Content-Type: application/json');
+    echo '{"not":"a list"}';
+    return true;
+}
+if ($path === '/api/v1/orgs/o1/stats/devices') {
+    header('Content-Type: application/json');
+    echo 'this is not json';
+    return true;
+}
+http_response_code(404);
+header('Content-Type: text/html');
+echo "<!doctype html><html><body><h1>Not Found</h1></body></html>";
+return true;

@@ -42,11 +42,23 @@ check('inactive stored as 0', $r['values']['is_active'] === 0);
 $r = ConnectionInput::sanitize(['name' => 'Renamed'], ['name' => 'ORG-A', 'entities_id' => 3, 'mist_host' => 'api.mist.com'], $ok, $enc, $hosts);
 check('update falls back to the stored entity and host', $r['errors'] === [] && $r['values']['entities_id'] === 3 && $r['values']['mist_host'] === 'api.mist.com');
 
+$r = ConnectionInput::sanitize(['name' => 'Renamed'], ['name' => 'ORG-A', 'entities_id' => 3, 'mist_host' => 'api.mist.com', 'is_active' => 1], $ok, $enc, $hosts);
+check('update without is_active keeps stored 1', $r['values']['is_active'] === 1);
+$r = ConnectionInput::sanitize(['name' => 'Renamed'], ['name' => 'ORG-A', 'entities_id' => 3, 'mist_host' => 'api.mist.com', 'is_active' => 0], $ok, $enc, $hosts);
+check('update without is_active keeps stored 0', $r['values']['is_active'] === 0);
+$r = ConnectionInput::sanitize(['is_active' => '0'], ['name' => 'ORG-A', 'entities_id' => 3, 'mist_host' => 'api.mist.com', 'is_active' => 1], $ok, $enc, $hosts);
+check('explicit 0 on update deactivates', $r['values']['is_active'] === 0);
+$noact = $base;
+unset($noact['is_active']);
+$r = ConnectionInput::sanitize($noact, null, $ok, $enc, $hosts);
+check('add without is_active defaults to 1', $r['values']['is_active'] === 1);
+
 $src = (string) @file_get_contents(MIST_ROOT . '/src/Connection.php');
 check('token encrypted with GLPIKey before it is stored', str_contains($src, '(new GLPIKey())->encrypt('));
 check('token decrypted only by Connection::token()', substr_count($src, '->decrypt(') === 1);
 check('entity of a posted connection is access-checked', str_contains($src, 'Session::haveAccessToEntity('));
 check('create/update/purge follow plugin_mist_config UPDATE', substr_count($src, 'Session::haveRight(RightDefinition::CONFIG, UPDATE)') >= 3);
+check('prepare() strips status columns a form must not write', (bool) preg_match('/\$managed = \[[^\]]*\]/', $src, $mm) && array_reduce(['org_key', 'org_name', 'token_roles', 'last_sync_at', 'last_sync_status', 'last_sync_counts'], static fn (bool $c, string $k): bool => $c && str_contains($mm[0], "'{$k}'"), true));
 check('purge removes the cached sites and devices of this connection only', str_contains($src, 'function cleanDBonPurge') && str_contains($src, "'plugin_mist_connections_id' => \$this->getID()"));
 
 $store = (string) @file_get_contents(MIST_ROOT . '/src/Sync/DbConnectionStore.php');

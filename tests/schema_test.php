@@ -13,6 +13,7 @@ preg_match_all(
 $names = array_column($tables, 1);
 check('install creates the sites table', in_array('glpi_plugin_mist_sites', $names, true));
 check('install creates the devices table', in_array('glpi_plugin_mist_devices', $names, true));
+check('install creates the connections table', in_array('glpi_plugin_mist_connections', $names, true));
 
 $cols_of = [];
 foreach ($tables as [, $table, $body]) {
@@ -36,15 +37,25 @@ $sites = $cols_of['glpi_plugin_mist_sites'] ?? [];
 foreach (['site_key', 'name', 'address', 'timezone', 'entities_id', 'locations_id', 'is_missing', 'last_seen', 'date_creation', 'date_mod'] as $c) {
     check("sites.{$c} exists", isset($sites[$c]));
 }
-check('devices.device_key is UNIQUE', (bool) preg_match('/UNIQUE KEY `device_key` \(`device_key`\)/', $src));
-check('sites.site_key is UNIQUE', (bool) preg_match('/UNIQUE KEY `site_key` \(`site_key`\)/', $src));
+$conns = $cols_of['glpi_plugin_mist_connections'] ?? [];
+foreach (['name', 'entities_id', 'mist_host', 'api_token', 'org_key', 'org_name', 'token_roles', 'is_active', 'last_sync_at', 'last_sync_status', 'last_sync_counts', 'date_creation', 'date_mod'] as $c) {
+    check("connections.{$c} exists", isset($conns[$c]));
+}
+foreach (['glpi_plugin_mist_sites', 'glpi_plugin_mist_devices'] as $t) {
+    check("{$t}.plugin_mist_connections_id exists", isset($cols_of[$t]['plugin_mist_connections_id']));
+}
+check('devices.device_key is UNIQUE per connection', (bool) preg_match('/UNIQUE KEY `device_key` \(`plugin_mist_connections_id`, `device_key`\)/', $src));
+check('sites.site_key is UNIQUE per connection', (bool) preg_match('/UNIQUE KEY `site_key` \(`plugin_mist_connections_id`, `site_key`\)/', $src));
+check('connections org_key is NULL until tested (two untested connections must not collide)', (bool) preg_match('/`org_key` VARCHAR\(64\) NULL DEFAULT NULL/', $src));
+check('one connection per Mist organisation', str_contains($src, 'UNIQUE KEY `org` (`mist_host`, `org_key`)'));
+check('upgrade adds the connection column and swaps the unique keys', str_contains($src, 'ADD `plugin_mist_connections_id`') && str_contains($src, 'DROP INDEX'));
 check('cron registered in CLI mode', str_contains($src, "CronTask::register(Cron::class, 'DeviceSync'") && str_contains($src, 'CronTask::MODE_EXTERNAL'));
 check('cron frequency from config', str_contains($src, 'Config::syncSeconds()'));
 check('AutoUpdateSystem "Juniper Mist" ensured', str_contains($src, "define('MIST_AUTOUPDATE_NAME', 'Juniper Mist')") && str_contains($src, 'AutoUpdateSystem'));
 check('item-type defaults only fill empty keys', str_contains($src, "Config::get(\$key) === ''"));
 
 $un = (string) @file_get_contents(MIST_ROOT . '/install/uninstall.php');
-check('uninstall drops both tables', str_contains($un, 'glpi_plugin_mist_devices') && str_contains($un, 'glpi_plugin_mist_sites'));
+check('uninstall drops all three tables', str_contains($un, 'glpi_plugin_mist_devices') && str_contains($un, 'glpi_plugin_mist_sites') && str_contains($un, 'glpi_plugin_mist_connections'));
 check('uninstall keeps the AutoUpdateSystem row (assets still reference it)', !str_contains($un, 'AutoUpdateSystem'));
 
 check('devices.entities_id is indexed', str_contains($src, 'KEY `entities_id` (`entities_id`)'));

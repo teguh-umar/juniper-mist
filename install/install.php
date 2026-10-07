@@ -18,10 +18,34 @@ function plugin_mist_install()
 
     // Suite schema rules (hub §4): keys INT UNSIGNED; Mist ids are VARCHAR *_key;
     // dates TIMESTAMP only.
+    $table = 'glpi_plugin_mist_connections';
+    if (!$DB->tableExists($table)) {
+        $DB->doQuery("CREATE TABLE `$table` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `name` VARCHAR(255) NOT NULL DEFAULT '',
+            `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `mist_host` VARCHAR(64) NOT NULL DEFAULT 'api.ac2.mist.com',
+            `api_token` TEXT NULL,
+            `org_key` VARCHAR(64) NULL DEFAULT NULL,
+            `org_name` VARCHAR(255) NOT NULL DEFAULT '',
+            `token_roles` VARCHAR(255) NOT NULL DEFAULT '',
+            `is_active` TINYINT NOT NULL DEFAULT 1,
+            `last_sync_at` TIMESTAMP NULL DEFAULT NULL,
+            `last_sync_status` VARCHAR(1000) NOT NULL DEFAULT '',
+            `last_sync_counts` TEXT NULL,
+            `date_creation` TIMESTAMP NULL DEFAULT NULL,
+            `date_mod` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `entities_id` (`entities_id`),
+            UNIQUE KEY `org` (`mist_host`, `org_key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=$charset COLLATE=$collation");
+    }
+
     $table = 'glpi_plugin_mist_sites';
     if (!$DB->tableExists($table)) {
         $DB->doQuery("CREATE TABLE `$table` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `site_key` VARCHAR(64) NOT NULL DEFAULT '',
             `name` VARCHAR(255) NOT NULL DEFAULT '',
             `address` TEXT NULL,
@@ -33,7 +57,7 @@ function plugin_mist_install()
             `date_creation` TIMESTAMP NULL DEFAULT NULL,
             `date_mod` TIMESTAMP NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
-            UNIQUE KEY `site_key` (`site_key`)
+            UNIQUE KEY `site_key` (`plugin_mist_connections_id`, `site_key`)
         ) ENGINE=InnoDB DEFAULT CHARSET=$charset COLLATE=$collation");
     }
 
@@ -41,6 +65,7 @@ function plugin_mist_install()
     if (!$DB->tableExists($table)) {
         $DB->doQuery("CREATE TABLE `$table` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `device_key` VARCHAR(64) NOT NULL DEFAULT '',
             `mac` VARCHAR(17) NOT NULL DEFAULT '',
@@ -74,7 +99,7 @@ function plugin_mist_install()
             `date_creation` TIMESTAMP NULL DEFAULT NULL,
             `date_mod` TIMESTAMP NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
-            UNIQUE KEY `device_key` (`device_key`),
+            UNIQUE KEY `device_key` (`plugin_mist_connections_id`, `device_key`),
             KEY `mac` (`mac`),
             KEY `serial` (`serial`),
             KEY `item` (`itemtype`, `items_id`),
@@ -151,5 +176,13 @@ function plugin_mist_upgrade_schema(): void
     $devices = 'glpi_plugin_mist_devices';
     if ($DB->tableExists($devices) && !$DB->fieldExists($devices, 'entities_id')) {
         $DB->doQuery("ALTER TABLE `$devices` ADD `entities_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `id`, ADD KEY `entities_id` (`entities_id`)");
+    }
+
+    // A development instance created before connections existed. Its rows keep connection 0
+    // and are flagged by selfcheck (connections/orphans); they are never deleted here.
+    foreach (['glpi_plugin_mist_sites' => 'site_key', 'glpi_plugin_mist_devices' => 'device_key'] as $t => $key) {
+        if ($DB->tableExists($t) && !$DB->fieldExists($t, 'plugin_mist_connections_id')) {
+            $DB->doQuery("ALTER TABLE `$t` ADD `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `id`, DROP INDEX `$key`, ADD UNIQUE KEY `$key` (`plugin_mist_connections_id`, `$key`)");
+        }
     }
 }

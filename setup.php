@@ -50,6 +50,8 @@ function plugin_init_mist()
 
     // Core encrypts these on write (GLPIKey::getConfigs maps them to plugin:mist).
     $PLUGIN_HOOKS['secured_configs']['mist'] = \GlpiPlugin\Mist\Config::SECURED;
+    // The connection token lives in a table column; core's changekey command re-encrypts it.
+    $PLUGIN_HOOKS['secured_fields']['mist'] = ['glpi_plugin_mist_connections.api_token'];
 
     \Plugin::registerClass(\GlpiPlugin\Mist\Profile::class, ['addtabon' => ['Profile']]);
 

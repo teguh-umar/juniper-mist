@@ -7,7 +7,7 @@ function plugin_mist_uninstall()
 {
     global $DB;
 
-    foreach (['glpi_plugin_mist_devices', 'glpi_plugin_mist_sites'] as $table) {
+    foreach (['glpi_plugin_mist_devices', 'glpi_plugin_mist_sites', 'glpi_plugin_mist_connections'] as $table) {
         if ($DB->tableExists($table)) {
             $DB->doQuery("DROP TABLE `$table`");
         }

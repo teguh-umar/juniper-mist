@@ -27,6 +27,22 @@ class Connection extends CommonDBTM
         return 'ti ti-plug-connected';
     }
 
+    public function rawSearchOptions()
+    {
+        $t = self::getTable();
+        $o = static fn (int $id, string $field, string $name, string $type, array $extra = []) => ['id' => $id, 'table' => $t, 'field' => $field, 'name' => $name, 'datatype' => $type, 'massiveaction' => false] + $extra;
+        return [
+            ['id' => 'common', 'name' => self::getTypeName(2)],
+            $o(1, 'name', __('Name'), 'itemlink'),
+            $o(2, 'mist_host', __('Mist API host (region)', 'mist'), 'string'),
+            $o(3, 'org_name', __('Organisation', 'mist'), 'string'),
+            $o(4, 'is_active', __('Active (included in the sync)', 'mist'), 'bool'),
+            $o(5, 'last_sync_at', __('Last successful asset sync', 'mist'), 'datetime'),
+            $o(6, 'last_sync_status', __('Last sync result', 'mist'), 'string'),
+            ['id' => 80, 'table' => 'glpi_entities', 'field' => 'completename', 'name' => \Entity::getTypeName(1), 'datatype' => 'dropdown', 'massiveaction' => false],
+        ];
+    }
+
     public static function canView(): bool
     {
         return Session::haveRight(RightDefinition::CONFIG, READ);

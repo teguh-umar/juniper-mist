@@ -72,4 +72,12 @@ check('unmapped site is decided before any asset is looked at', $d['state'] === 
 
 check('reason label exists for other_entity', isset(State::reasonLabels()[State::R_OTHER_ENTITY]) && in_array(State::R_OTHER_ENTITY, State::REASONS, true));
 
+// out of scope AND another source: the entity reason wins (pins the order of the two checks)
+$l = new Lk(); $l->live[NE . '#12'] = 'live'; $l->owners[NE . '#12'] = owner(12, 9, true, 99);
+$d = (new Resolver($l, MIST))->decide($dev + ['itemtype' => NE, 'items_id' => 12, 'match_source' => State::S_CREATED], true, NE, $scope);
+check('stored link out of scope AND other source -> other_entity', $d['action'] === 'none' && $d['reason'] === State::R_OTHER_ENTITY);
+$l = new Lk(); $l->serial['S1'] = [owner(12, 9, true, 99)];
+$d = (new Resolver($l, MIST))->decide($dev, true, NE, $scope);
+check('serial hit out of scope AND other source -> other_entity', $d['action'] === 'none' && $d['reason'] === State::R_OTHER_ENTITY);
+
 done();

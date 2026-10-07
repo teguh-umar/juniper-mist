@@ -10,7 +10,6 @@ use GlpiPlugin\Mist\Assets\FieldCatalog;
 use GlpiPlugin\Mist\Assets\GlpiAssetGateway;
 use GlpiPlugin\Mist\Assets\ItemtypeMap;
 use GlpiPlugin\Mist\Matching\DbAssetLookup;
-use GlpiPlugin\Mist\Sync\DbConnectionStore;
 use Html;
 use Session;
 
@@ -300,7 +299,9 @@ class Device extends CommonDBTM
             return false;
         }
         $f = $this->fields;
-        $conn   = (new DbConnectionStore())->find((int) $f['plugin_mist_connections_id']);
+        $cid        = (int) $f['plugin_mist_connections_id'];
+        $connection = new Connection();
+        $conn       = $connection->can($cid, READ) ? $connection->fields : null; // a parent-owned connection stays hidden (rules 5, 17)
         $portal = $conn === null ? '' : 'https://' . str_replace('api.', 'manage.', (string) $conn['mist_host']) . '/admin/?org_id=' . rawurlencode((string) ($conn['org_key'] ?? ''));
         $rows = [
             __('Name')                         => htmlescape($f['name']),
@@ -324,6 +325,9 @@ class Device extends CommonDBTM
             __('Last sync', 'mist')            => htmlescape((string) $f['last_sync']),
             __('Last error', 'mist')           => htmlescape((string) $f['last_error']),
         ];
+        if ($conn === null) {
+            unset($rows[__('Connection', 'mist')]);
+        }
         echo "<div class='card'><div class='card-body'>";
         if ($portal !== '') {
             echo "<a class='btn btn-sm btn-outline-secondary mb-2' target='_blank' rel='noopener' href='" . htmlescape($portal) . "'><i class='ti ti-external-link me-1'></i>" . __s('Open the Mist portal', 'mist') . '</a>';

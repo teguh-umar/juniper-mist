@@ -10,7 +10,6 @@ use GlpiPlugin\Mist\State;
 
 $offered = ['NetworkEquipment', 'Glpi\\CustomAsset\\WirelessAsset'];
 $base = [
-    'mist_host'       => 'api.ac2.mist.com',
     'itemtype_ap'     => 'Glpi\\CustomAsset\\WirelessAsset',
     'itemtype_switch' => 'NetworkEquipment',
     'itemtype_gateway'=> '',
@@ -20,21 +19,11 @@ $base = [
 
 $r = Config::sanitize($base, $offered);
 check('valid post has no errors', $r['errors'] === [], implode('; ', $r['errors']));
-check('host kept', $r['values']['mist_host'] === 'api.ac2.mist.com');
 check('itemtypes kept', $r['values']['itemtype_ap'] === 'Glpi\\CustomAsset\\WirelessAsset' && $r['values']['itemtype_switch'] === 'NetworkEquipment');
 check('empty itemtype allowed (type not imported)', $r['values']['itemtype_gateway'] === '');
 check('update_fields stored as JSON in catalog order', $r['values']['update_fields'] === '["name","firmware"]');
-check('blank token keeps stored token', !array_key_exists('api_token', $r['values']));
+check('connection settings are no longer instance config', !array_key_exists('mist_host', $r['values']) && !array_key_exists('api_token', $r['values']));
 
-$r = Config::sanitize(['api_token' => '  abc123  '] + $base, $offered);
-check('new token trimmed and stored', ($r['values']['api_token'] ?? null) === 'abc123');
-$r = Config::sanitize(['api_token' => 'Token abc123'] + $base, $offered);
-check('pasted "Token " prefix removed', ($r['values']['api_token'] ?? null) === 'abc123');
-$r = Config::sanitize(['api_token_clear' => '1', 'api_token' => 'x'] + $base, $offered);
-check('clear wins over a typed token', ($r['values']['api_token'] ?? null) === '');
-
-$r = Config::sanitize(['mist_host' => 'evil.example.com'] + $base, $offered);
-check('unknown host rejected', $r['errors'] !== [] && !isset($r['values']['mist_host']));
 $r = Config::sanitize(['itemtype_ap' => 'Computer'] + $base, $offered);
 check('itemtype not offered rejected', $r['errors'] !== [] && !isset($r['values']['itemtype_ap']));
 $r = Config::sanitize(['update_fields' => ['name', 'states_id', 'location']] + $base, $offered);
@@ -49,8 +38,11 @@ foreach (['0', '366', 'x'] as $bad) {
 check('defaults: AP/switch/gateway keys exist', isset(Config::DEFAULTS['itemtype_ap'], Config::DEFAULTS['itemtype_switch'], Config::DEFAULTS['itemtype_gateway']));
 check('defaults: field list is catalog default', json_decode(Config::DEFAULTS['update_fields'], true) === FieldCatalog::DEFAULT_ENABLED);
 check('defaults: 14-day sync', Config::DEFAULTS['asset_sync_days'] === '14');
-check('defaults: ac2 host', Config::DEFAULTS['mist_host'] === 'api.ac2.mist.com');
-check('token is the only secured key', Config::SECURED === ['api_token']);
+foreach (['mist_host', 'api_token', 'org_key', 'org_name', 'token_roles', 'last_sync_at', 'last_sync_status', 'last_sync_counts'] as $moved) {
+    check("{$moved} moved to the connection record", !array_key_exists($moved, Config::DEFAULTS) && in_array($moved, Config::LEGACY_KEYS, true));
+}
+check('Config has no secured keys any more', !defined(Config::class . '::SECURED'));
+check('hosts list stays for the connection form', in_array('api.ac2.mist.com', Config::HOSTS, true));
 check('every device type has a config key', array_diff(array_map([ItemtypeMap::class, 'configKey'], ItemtypeMap::DEVICE_TYPES), array_keys(Config::DEFAULTS)) === []);
 
 check('catalog keys', FieldCatalog::KEYS === ['name', 'model', 'type', 'network', 'firmware', 'location']);

@@ -2,11 +2,8 @@
 
 use GlpiPlugin\Mist\Config;
 use GlpiPlugin\Mist\Cron;
-use GlpiPlugin\Mist\Mist\ClientException;
 use GlpiPlugin\Mist\RightDefinition;
-use GlpiPlugin\Mist\SiteMap;
 use GlpiPlugin\Mist\SuiteConfig;
-use GlpiPlugin\Mist\Sync\DbSiteStore;
 use GlpiPlugin\Pgnsuite\ConfigTab;
 
 include('../../../inc/includes.php');
@@ -20,13 +17,13 @@ $back = static function (): void {
     Html::back();
 };
 
+// Instance-wide settings (asset types, fields, schedule): Super-Admin only. Connections and
+// site maps are per entity and live on front/connection.form.php.
 if (isset($_POST['update'])) {
-    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    Session::checkRight('config', UPDATE);
     $before = Config::get('asset_sync_days');
     $result = Config::sanitize($_POST, array_keys(SuiteConfig::offeredItemtypes()));
     Config::set($result['values']);
-    $store = new DbSiteStore();
-    $store->saveMapping(SiteMap::sanitize((array) ($_POST['sitemap'] ?? []), array_column($store->rows(), 'site_key')));
     if (($result['values']['asset_sync_days'] ?? $before) !== $before) {
         Cron::setFrequency(Config::syncSeconds());
     }
@@ -35,27 +32,6 @@ if (isset($_POST['update'])) {
     }
     if ($result['errors'] === []) {
         Session::addMessageAfterRedirect(__s('Settings saved', 'mist'));
-    }
-    $back();
-}
-
-if (isset($_POST['test_connection'])) {
-    Session::checkRight(RightDefinition::CONFIG, UPDATE);
-    try {
-        $client = Cron::buildClient();
-        $privs  = $client->orgPrivileges($client->self());
-        $org    = array_values(array_filter($privs, static fn ($p) => $p['scope'] === 'org'))[0] ?? $privs[0] ?? null;
-        if ($org === null) {
-            throw new ClientException('this token has no organisation privilege');
-        }
-        Config::set([
-            'org_key'     => $org['org_id'],
-            'org_name'    => $org['name'],
-            'token_roles' => implode(', ', array_map(static fn ($p) => $p['scope'] . ':' . $p['role'], $privs)),
-        ]);
-        Session::addMessageAfterRedirect(htmlescape(sprintf(__('Connected to Mist organisation %s', 'mist'), $org['name'])));
-    } catch (ClientException $e) {
-        Session::addMessageAfterRedirect(htmlescape($e->getMessage()), false, ERROR);
     }
     $back();
 }

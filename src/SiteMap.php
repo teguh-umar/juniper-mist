@@ -2,25 +2,31 @@
 
 namespace GlpiPlugin\Mist;
 
-/** Pure validation of the Setup site-map table (D8, D9). entities_id 0 = not mapped. */
+/** Pure validation of the Setup site-map table (D8, D9, D26). entities_id 0 = not mapped. */
 final class SiteMap
 {
     /**
      * @param array<mixed>  $post_map site_key => {entities_id, locations_id}
      * @param list<string>  $known
-     * @return array<string, array{entities_id: int, locations_id: int}>
+     * @param list<int>     $allowed  entities this user may map to: in the connection's scope, not root, accessible
+     * @return array{map: array<string, array{entities_id: int, locations_id: int}>, rejected: list<string>}
      */
-    public static function sanitize(array $post_map, array $known): array
+    public static function sanitize(array $post_map, array $known, array $allowed): array
     {
-        $out = [];
+        $map      = [];
+        $rejected = [];
         foreach ($post_map as $key => $m) {
             if (!is_string($key) || !in_array($key, $known, true) || !is_array($m)) {
                 continue;
             }
             $e = max(0, (int) ($m['entities_id'] ?? 0));
+            if ($e > 0 && !in_array($e, $allowed, true)) {
+                $rejected[] = $key; // not saved: the stored mapping stays as it was
+                continue;
+            }
             $l = $e > 0 ? max(0, (int) ($m['locations_id'] ?? 0)) : 0;
-            $out[$key] = ['entities_id' => $e, 'locations_id' => $l];
+            $map[$key] = ['entities_id' => $e, 'locations_id' => $l];
         }
-        return $out;
+        return ['map' => $map, 'rejected' => $rejected];
     }
 }

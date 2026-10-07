@@ -48,8 +48,6 @@ function plugin_init_mist()
     // GLPI 11's CheckCsrfListener validates + consumes CSRF tokens - never checkCSRF() ourselves.
     $PLUGIN_HOOKS['csrf_compliant']['mist'] = true;
 
-    // Core encrypts these on write (GLPIKey::getConfigs maps them to plugin:mist).
-    $PLUGIN_HOOKS['secured_configs']['mist'] = \GlpiPlugin\Mist\Config::SECURED;
     // The connection token lives in a table column; core's changekey command re-encrypts it.
     $PLUGIN_HOOKS['secured_fields']['mist'] = ['glpi_plugin_mist_connections.api_token'];
 

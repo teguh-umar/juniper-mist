@@ -9,31 +9,23 @@ final class Config
 {
     public const CONTEXT = 'plugin:mist';
 
-    /** Encrypted at rest by core via $PLUGIN_HOOKS['secured_configs'] (GLPIKey::getConfigs). */
-    public const SECURED = ['api_token'];
-
     /** Mist cloud API hosts (one per region). PGN = ac2 (probe 2026-10-03). */
     public const HOSTS = [
         'api.mist.com', 'api.gc1.mist.com', 'api.ac2.mist.com', 'api.gc2.mist.com', 'api.gc4.mist.com',
         'api.eu.mist.com', 'api.gc3.mist.com', 'api.ac5.mist.com', 'api.ac6.mist.com',
     ];
 
+    /** Keys that lived in plugin:mist before connections became records; removed on uninstall. */
+    public const LEGACY_KEYS = ['mist_host', 'api_token', 'org_key', 'org_name', 'token_roles', 'last_sync_at', 'last_sync_status', 'last_sync_counts'];
+
     public const DEFAULTS = [
-        'mist_host'            => 'api.ac2.mist.com',
-        'api_token'            => '',
-        'org_key'              => '',
-        'org_name'             => '',
-        'token_roles'          => '',
-        'itemtype_ap'          => '',
+        'itemtype_ap'        => '',
         'itemtype_switch'      => 'NetworkEquipment',
         'itemtype_gateway'     => '',
         'update_fields'        => '["name","model","type","network","firmware"]',
         'asset_sync_days'      => '14',
         'asset_stale_days'     => '15',
         'autoupdatesystems_id' => '0',
-        'last_sync_at'         => '',
-        'last_sync_status'     => '',
-        'last_sync_counts'     => '',
     ];
 
     public static function get(string $key): string
@@ -46,13 +38,6 @@ final class Config
     public static function set(array $values): void
     {
         \Config::setConfigurationValues(self::CONTEXT, $values);
-    }
-
-    /** Core encrypts secured values on write but never decrypts on read. */
-    public static function token(): string
-    {
-        $raw = self::get('api_token');
-        return $raw === '' ? '' : (string) ((new \GLPIKey())->decrypt($raw) ?? '');
     }
 
     public static function setDefaults(): void
@@ -92,24 +77,6 @@ final class Config
     {
         $values = [];
         $errors = [];
-
-        $host = trim((string) ($post['mist_host'] ?? ''));
-        if (in_array($host, self::HOSTS, true)) {
-            $values['mist_host'] = $host;
-        } else {
-            $errors[] = __('Unknown Mist API host', 'mist');
-        }
-
-        // The stored token is never echoed back: blank = keep, tick = clear.
-        if (!empty($post['api_token_clear'])) {
-            $values['api_token'] = '';
-        } else {
-            $token = trim((string) ($post['api_token'] ?? ''));
-            $token = trim((string) preg_replace('/^Token\s+/i', '', $token));
-            if ($token !== '') {
-                $values['api_token'] = $token;
-            }
-        }
 
         foreach (ItemtypeMap::DEVICE_TYPES as $type) {
             $key = ItemtypeMap::configKey($type);

@@ -25,7 +25,7 @@ $src = (string) file_get_contents(MIST_ROOT . '/src/Device.php');
 check('cannot create/delete/purge from the UI', str_contains($src, 'function canCreate(): bool') && str_contains($src, 'function canPurge(): bool'));
 check('pin locks the row (human correction locks, hub §4)', str_contains($src, "'is_manual'    => 1"));
 check('actions require config UPDATE', substr_count((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'Session::checkRight(RightDefinition::CONFIG, UPDATE)') === 4);
-check('form page uses displayFullPageForItem with the mist sector', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "['central' => ['mist', 'device'], 'helpdesk' => []]"));
+check('form page uses displayFullPageForItem with the shared sector', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "[\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'device']"));
 check('no count badge markup', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $src));
 
 $form = (string) file_get_contents(MIST_ROOT . '/front/device.form.php');

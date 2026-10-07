@@ -7,7 +7,7 @@ check('csrf compliant', str_contains($src, "\$PLUGIN_HOOKS['csrf_compliant']['mi
 check('connection token registered as a secured field', str_contains($src, "\$PLUGIN_HOOKS['secured_fields']['mist'] = ['glpi_plugin_mist_connections.api_token']"));
 check('instance config no longer registers a secured token', !str_contains($src, "secured_configs"));
 check('rights tab on Profile', str_contains($src, "registerClass(\\GlpiPlugin\\Mist\\Profile::class, ['addtabon' => ['Profile']])"));
-check('own sector (array-of-classes form)', str_contains($src, "\$PLUGIN_HOOKS['menu_toadd']['mist'] = ['mist' => [\\GlpiPlugin\\Mist\\Menu::class]]"));
+check('shared sidebar menu used (see menu_wiring_test)', !str_contains($src, "menu_toadd']['mist'] = ['mist'"));
 check('ConfigTab loaded without autoloader', str_contains($src, "class_exists(\\GlpiPlugin\\Pgnsuite\\ConfigTab::class, false)"));
 check('ConfigTab hook to SuiteConfig::section', str_contains($src, "\\GlpiPlugin\\Mist\\SuiteConfig::class . '::section'"));
 check('no AssetTab registration before Plan 2', !str_contains($src, 'AssetTab::register('));

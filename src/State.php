@@ -21,8 +21,9 @@ final class State
     public const R_OTHER_SOURCE   = 'other_source';
     public const R_NAME_IP        = 'name_ip_conflict';
     public const R_ITEMTYPE_UNSET = 'itemtype_unset';
+    public const R_OTHER_ENTITY   = 'other_entity';
 
-    public const REASONS = [self::R_SERIAL_MULTI, self::R_MAC_MULTI, self::R_OTHER_SOURCE, self::R_NAME_IP, self::R_ITEMTYPE_UNSET];
+    public const REASONS = [self::R_SERIAL_MULTI, self::R_MAC_MULTI, self::R_OTHER_SOURCE, self::R_NAME_IP, self::R_ITEMTYPE_UNSET, self::R_OTHER_ENTITY];
 
     public const S_CREATED = 'created';
     public const S_SERIAL  = 'serial';
@@ -52,6 +53,7 @@ final class State
             self::R_OTHER_SOURCE   => __('Asset is owned by another inventory source', 'mist'),
             self::R_NAME_IP        => __('A GLPI asset already has this name or IP', 'mist'),
             self::R_ITEMTYPE_UNSET => __('No GLPI asset type set for this device type', 'mist'),
+            self::R_OTHER_ENTITY   => __('Asset is outside the entities of this connection', 'mist'),
         ];
     }
 }

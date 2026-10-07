@@ -12,4 +12,12 @@ check('non-recursive asset in an ancestor is NOT linkable', !EntityScope::assetL
 check('asset in an unrelated entity is NOT linkable, recursive or not', !EntityScope::assetLinkable(5, 9, true, [1, 2]));
 check('recursive asset in a descendant is NOT linkable (visibility flows down only)', !EntityScope::assetLinkable(2, 5, true, [1]));
 
+check('mapped usable site gives the site entity', EntityScope::stamp(4, true, 1) === 4);
+check('unmapped site gives the connection entity, never root', EntityScope::stamp(0, false, 1) === 1);
+check('site with entity but not usable (missing/out of scope) gives the connection entity', EntityScope::stamp(4, false, 1) === 1);
+check('connection owned by root stamps root', EntityScope::stamp(0, false, 0) === 0);
+check('in scope', EntityScope::inScope(3, [1, 2, 3]));
+check('not in scope', !EntityScope::inScope(9, [1, 2, 3]));
+check('empty scope contains nothing', !EntityScope::inScope(1, []));
+
 done();

@@ -15,6 +15,12 @@ di §2 berasal dari user atau dari orchestrator suite dan disetujui user. Pola t
 mengikuti plugin `opmanager` (`…/Documents/OPmanager GLPI Plugin`, spec
 `docs/superpowers/specs/2026-09-29-opmanager-design.md`), dan kodenya boleh dipakai ulang.
 
+> **Revisi 2026-10-06 (menunggu persetujuan user): pemisahan data per entity.** Keputusan user
+> 2026-10-04 dan 2026-10-06 (D23–D29) mengubah koneksi, model data, halaman Devices, Setup, dan
+> menu. Kode Plan 1 (task 1–14, branch `feat/plan1-foundation`, belum di-tag) dibuat sebelum
+> revisi ini dan dikerjakan ulang sebelum `0.1.0` (§14 "Pengerjaan ulang"). Bagian yang berubah
+> ditandai **(rev. 2026-10-06)**.
+
 ## 1. Tujuan & ruang lingkup
 
 **Masuk v1 (dua rilis):**
@@ -24,7 +30,9 @@ mengikuti plugin `opmanager` (`…/Documents/OPmanager GLPI Plugin`, spec
   - klien API Mist;
   - Setup (koneksi, pemetaan itemtype, pemetaan site, field yang boleh ditulis);
   - `DeviceSync`, yang **membuat dan memperbarui aset GLPI** dari perangkat Mist;
-  - halaman Devices.
+  - halaman Devices;
+  - **(rev. 2026-10-06)** koneksi Mist sebagai record milik entity, dan data plugin dipisah per
+    entity (D23–D29).
 - **Plan 2 → v0.2.0:**
   - sub-tab **Monitoring** di tab bersama PGN Suite;
   - `StatusSync`: status perangkat + polling alarm tiap 60 menit, dipercepat ke 10 menit selama
@@ -40,6 +48,9 @@ mengikuti plugin `opmanager` (`…/Documents/OPmanager GLPI Plugin`, spec
 - Feed Finding ke riskregister. Mist sebagai ketergantungan vendor dicatat user sendiri sebagai
   Risk di riskregister (§11).
 - Mengubah definisi custom asset (kapabilitas). Itu tugas admin, plugin hanya membacanya.
+- **(rev. 2026-10-06)** Transfer baris plugin antar entity (aturan entity suite butir 14) dan
+  penanganan aset tertaut yang ditransfer (butir 15). Keduanya masuk versi MAJOR berikutnya,
+  sesuai keputusan suite.
 
 **Perbedaan sengaja dengan opmanager:** opmanager hanya mencocokkan (D2/D15 di sana). `mist`
 **menulis aset**, karena perangkat yang dikelola cloud Mist (AP) tidak punya agen GLPI dan
@@ -71,6 +82,13 @@ tidak ada sumber lain untuk datanya. `mist` adalah plugin suite pertama yang men
 | D20 | **Sinkron aset tiap 14 hari.** Setup punya tombol "Jadwalkan sinkron sekarang" yang hanya memajukan jadwal cron CLI, tidak menjalankan sinkron dari browser | user, 2026-10-03 |
 | D21 | **Cek alarm + status perangkat tiap 60 menit.** Selama ada **alarm nyata** yang aktif, cek dipercepat **tiap 10 menit**, lalu kembali ke 60 menit setelah semuanya clear | user, 2026-10-03 |
 | D22 | Alarm offline untuk perangkat **sengaja offline** (rusak, dikembalikan untuk replace, dst.) **bukan alarm nyata**. Tetap disimpan dan ditampilkan, tetapi tidak mempercepat cek dan kelak tidak menjadi tiket. Sengaja offline = notes perangkat di Mist berisi kata kunci dari Setup **ATAU** Status aset GLPI termasuk daftar di Setup. Salah satu cukup; notes Mist dibaca lebih dulu dan menjadi alasan yang ditampilkan | user, 2026-10-03 |
+| D23 | Satu instance GLPI per perusahaan; di dalam satu instance, entity = anak perusahaan satu grup, dan **data dipisah antar entity**. Plugin mengikuti aturan entity suite (hub §4 "SUITE ENTITY RULE" butir 1–18) | user lewat orchestrator, 2026-10-04 |
+| D24 | **Koneksi Mist adalah record milik satu entity** (host, organisasi, token terenkripsi), bukan config instance. Sinkron berjalan per koneksi | user lewat orchestrator, 2026-10-04 |
+| D25 | **Awalnya satu koneksi dipakai bersama** (organisasi ORG-A, 50 site) untuk semua anak perusahaan. **Opsional:** anak perusahaan yang punya organisasi Mist sendiri mendapat koneksi sendiri | user, 2026-10-06 |
+| D26 | Pemetaan site (D8) tetap, dan menjadi **pemisah antar anak perusahaan** pada koneksi bersama. Satu site → satu entity; tujuan pemetaan hanya entity pemilik koneksi atau entity di bawahnya | user, 2026-10-06 (opsi (a)) |
+| D27 | Setiap baris perangkat **diberi entity saat sinkron**: entity hasil pemetaan site, atau **entity pemilik koneksi** kalau site belum dipetakan (bukan root). D9 tetap: site yang belum dipetakan tidak diimpor menjadi aset | user lewat orchestrator, 2026-10-04 |
+| D28 | Aksi di halaman Devices memeriksa **baris dan aset tujuan**, bukan hanya hak profil | aturan entity suite butir 8 dan 17, 2026-10-04 |
+| D29 | Menu memakai **sektor bersama ICT Tools** (`Menu::register('mist')`, order 70) dengan file bersama Menu r1, ConfigTab r4, AssetTab r2; `author` = `ICT`. Order section ConfigTab 80 dan AssetTab 70 tidak berubah | user lewat orchestrator, 2026-10-03/04 |
 
 ## 3. Fakta Mist terverifikasi (probe read-only, 2026-10-03)
 
@@ -117,14 +135,18 @@ Mist Cloud API (api.ac2.mist.com, GET saja; lewat proxy GLPI bila diatur)
         │ Mist\Client (ext-curl)
         │
 Cron DeviceSync (CLI, tiap 14 hari, D20)          Cron StatusSync (CLI, Plan 2, D21/D22)
+   untuk SETIAP koneksi aktif (glpi_plugin_mist_connections, D24):
    1. sites      → glpi_plugin_mist_sites
-   2. inventory + stats → glpi_plugin_mist_devices (salinan lokal)
+   2. inventory + stats → glpi_plugin_mist_devices (salinan lokal, entity dicap; D27)
    3. Matching\Resolver  → keputusan per perangkat (fungsi murni)
    4. Assets\AssetWriter → add/update aset GLPI (is_dynamic=1, sumber "Juniper Mist")
         │
-        ├──▶ Halaman Devices (sektor menu `mist`)
+        ├──▶ Halaman Devices (menu bersama ICT Tools, entri `mist`, order 70; D29)
         └──▶ Sub-tab Monitoring `mist-monitoring` (Plan 2, order 70)
 ```
+
+**(rev. 2026-10-06)** Sinkron berjalan per koneksi. Koneksi yang gagal tidak menghentikan
+koneksi lain; datanya sendiri tidak berubah (§7, §10).
 
 | Komponen | Tugas |
 |---|---|
@@ -138,9 +160,11 @@ Cron DeviceSync (CLI, tiap 14 hari, D20)          Cron StatusSync (CLI, Plan 2, 
 | `Assets\AssetWriter` | Satu-satunya penulis aset, lewat `CommonDBTM::add()/update()` dan relasi core (NetworkPort, IPAddress, Item_DeviceFirmware). Tidak pernah SQL langsung ke tabel core. |
 | `Assets\FieldCatalog` | Satu definisi field yang bisa ditulis Mist (§6.1), dibaca Setup, Writer, dan uji (aturan hub §4: satu enum, satu definisi). |
 | `Assets\Capabilities` | Cek saat runtime apakah itemtype tujuan mendukung NetworkPort / Devices (custom asset). |
-| `Device` (CommonDBTM) | Itemtype halaman Devices: search options, form, dan aksi. |
-| `Config`, `SuiteConfig` | Setup di tab PGN Suite. |
-| `Menu`, `Profile`, `RightDefinition`, `RightSeeder`, `Cron`, `SelfCheck` | Pola opmanager. |
+| `Device` (CommonDBTM) | Itemtype halaman Devices: search options, form, dan aksi. **(rev.)** Punya `entities_id` sendiri, sehingga core membatasi daftarnya per entity (§9.1). |
+| `Connection` (CommonDBTM) **(rev.)** | Record koneksi milik satu entity: host, organisasi, token terenkripsi, status sinkron terakhir (§5). |
+| `Config`, `SuiteConfig` | Setup di tab PGN Suite. **(rev.)** `Config` hanya menyimpan pengaturan seluruh instance (itemtype, field, jadwal); data koneksi pindah ke `Connection`. |
+| `Profile`, `RightDefinition`, `RightSeeder`, `Cron`, `SelfCheck` | Pola opmanager. |
+| `lib/pgnsuite/Menu.php` r1 **(rev.)** | Sektor sidebar bersama ICT Tools (D29). Kelas `Menu` milik plugin dan hook `menu_toadd` sektor `mist` dihapus. |
 
 Saat instalasi, plugin membuat satu baris **AutoUpdateSystem "Juniper Mist"** (dropdown core)
 kalau belum ada, dan menyimpan id-nya di config. Baris ini tidak dihapus saat uninstall,
@@ -151,11 +175,33 @@ karena aset bisa masih merujuknya.
 Aturan suite: kunci GLPI `INT UNSIGNED`; ID eksternal sebagai `VARCHAR *_key`; tanggal
 `TIMESTAMP`; setiap tabel punya `id`, `date_creation`, `date_mod`.
 
+**`glpi_plugin_mist_connections` (rev. 2026-10-06; D24, D25)**
+
+| Kolom | Tipe | Catatan |
+|---|---|---|
+| `name` | VARCHAR(255) | Nama koneksi, mis. "ORG-A (bersama)" |
+| `entities_id` | INT UNSIGNED | **Entity pemilik koneksi.** Tanpa `is_recursive` (aturan entity butir 13: tidak ada berbagi ke bawah secara otomatis) |
+| `mist_host` | VARCHAR(64) | Host region; default `api.ac2.mist.com` |
+| `api_token` | TEXT | Terenkripsi `GLPIKey`, didaftarkan di `$PLUGIN_HOOKS['secured_fields']`. Tidak pernah ditampilkan ulang di form |
+| `org_key` | VARCHAR(64) | Diisi lewat "Tes koneksi" (`/self`) |
+| `org_name`, `token_roles` | VARCHAR(255) | Dari "Tes koneksi" |
+| `is_active` | TINYINT | Koneksi nonaktif dilewati sinkron; datanya tetap |
+| `last_sync_at`, `last_sync_status`, `last_sync_counts` | TIMESTAMP NULL / VARCHAR / TEXT | Diisi DeviceSync, per koneksi |
+
+- UNIQUE (`mist_host`, `org_key`) untuk `org_key` yang terisi: satu organisasi Mist hanya boleh
+  punya satu koneksi, supaya satu perangkat tidak pernah masuk dua kali.
+- `secured_fields` hanya membuat kolom ikut `glpi:security:changekey`. Enkripsi saat simpan
+  dilakukan kelas `Connection` sendiri (`prepareInputForAdd/Update`), dan dekripsi hanya saat
+  klien dipakai (core 11.0.5 `src/GLPIKey.php:285-293`).
+- **Keadaan awal (D25):** satu koneksi, organisasi ORG-A, dimiliki entity yang dipilih user
+  saat membuatnya (§13 butir 8).
+
 **`glpi_plugin_mist_sites`**
 
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| `site_key` | VARCHAR(64) UNIQUE | `id` site Mist |
+| `plugin_mist_connections_id` | INT UNSIGNED | **(rev.)** Koneksi asal site |
+| `site_key` | VARCHAR(64) | `id` site Mist. **(rev.)** UNIQUE bersama `plugin_mist_connections_id` |
 | `name` | VARCHAR(255) | |
 | `address` | TEXT | |
 | `timezone` | VARCHAR(64) | |
@@ -167,11 +213,17 @@ Aturan suite: kunci GLPI `INT UNSIGNED`; ID eksternal sebagai `VARCHAR *_key`; t
 Entity root (id 0) tidak bisa dipilih sebagai tujuan pemetaan. Dengan begitu nilai 0 selalu
 berarti "belum dipetakan", tidak ambigu.
 
+**(rev. 2026-10-06; D26)** `entities_id` di tabel ini adalah **tujuan pemetaan**, bukan
+kepemilikan baris, jadi tabel ini sengaja tanpa `is_recursive`. Tujuan yang sah hanya entity
+pemilik koneksi atau entity di bawahnya. Baris site sendiri hanya terlihat di Setup koneksinya.
+
 **`glpi_plugin_mist_devices`**
 
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| `device_key` | VARCHAR(64) UNIQUE | `id` perangkat Mist (UUID) |
+| `plugin_mist_connections_id` | INT UNSIGNED | **(rev.)** Koneksi asal perangkat |
+| `entities_id` | INT UNSIGNED | **(rev.; D27)** Dicap saat sinkron: entity pemetaan site, atau entity pemilik koneksi kalau site belum dipetakan. Tanpa `is_recursive` |
+| `device_key` | VARCHAR(64) | `id` perangkat Mist (UUID). **(rev.)** UNIQUE bersama `plugin_mist_connections_id` |
 | `mac` | VARCHAR(17) | Dinormalisasi: 12 hex huruf kecil tanpa pemisah |
 | `serial` | VARCHAR(255) | |
 | `name`, `hostname`, `model`, `sku` | VARCHAR(255) | |
@@ -188,7 +240,7 @@ berarti "belum dipetakan", tidak ambigu.
 | `items_id` | INT UNSIGNED | 0 = belum ada |
 | `match_state` | VARCHAR(16) | `linked` / `review` / `site_unmapped` / `pending` / `trashed` |
 | `match_source` | VARCHAR(16) | `created` / `serial` / `mac` / `manual` |
-| `review_reason` | VARCHAR(32) | `serial_multi` / `mac_multi` / `other_source` / `name_ip_conflict` / `itemtype_unset` |
+| `review_reason` | VARCHAR(32) | `serial_multi` / `mac_multi` / `other_source` / `name_ip_conflict` / `itemtype_unset` / **(rev.)** `other_entity` |
 | `is_adopted` | TINYINT | Aset sudah ada sebelum Mist (D13) |
 | `adoption_diff` | TEXT | JSON field → {glpi, mist} untuk sinyal adopsi |
 | `signals` | TEXT | JSON perbedaan Mist vs GLPI (IP, firmware, nama, site berubah) |
@@ -201,13 +253,13 @@ berarti "belum dipetakan", tidak ambigu.
 Semua nilai `match_state` dan `review_reason` didefinisikan sebagai konstanta di satu kelas,
 yang dibaca Resolver, search options, filter, dan uji.
 
-**Config context `plugin:mist`:**
+**Config context `plugin:mist`** — pengaturan seluruh instance (aturan entity butir 2: pengaturan
+plugin bersifat global). **(rev. 2026-10-06)** `mist_host`, `api_token`, `org_key`, `org_name`,
+`token_roles`, dan `last_sync_*` **pindah ke tabel koneksi**. Belum ada instalasi yang memakai
+kunci lama (0.1.0 belum pernah di-tag atau dipasang), jadi tidak perlu migrasi.
 
 | Kunci | Default |
 |---|---|
-| `mist_host` | `api.ac2.mist.com` (dropdown semua host region Mist) |
-| `api_token` (terenkripsi GLPIKey) | — |
-| `org_key` | Diisi lewat "Tes koneksi" (`/self`) |
 | `itemtype_ap` / `itemtype_switch` / `itemtype_gateway` | Access Point → **Wireless**, Switch → **Network Devices** (`NetworkEquipment`), Firewall/gateway → **Security** (D7; cara mengisi default di §6.2) |
 | `update_fields` | JSON daftar kunci FieldCatalog yang dicentang; default §6.1 |
 | `asset_sync_days` | 14 (frekuensi cron DeviceSync; D20) |
@@ -217,10 +269,10 @@ yang dibaca Resolver, search options, filter, dan uji.
 | `offline_note_keywords` | `rusak, rma, replace, dikembalikan, retur` (tanpa beda huruf besar/kecil; D22) |
 | `offline_states` | Daftar `states_id` GLPI yang berarti sengaja offline; default kosong, diisi admin (D22) |
 | `autoupdatesystems_id` | Diisi saat instalasi |
-| `last_sync_status`, `last_sync_at`, `last_sync_counts` | Diisi DeviceSync |
 
 Tidak ada tabel kunci field sendiri; kunci field memakai `glpi_lockedfields` core (§6.4).
-Tabel alarm (`glpi_plugin_mist_alarms`) masuk Plan 2.
+Tabel alarm (`glpi_plugin_mist_alarms`) masuk Plan 2. **(rev.)** Tabel itu juga membawa
+`plugin_mist_connections_id` dan `entities_id` yang dicap saat sinkron, dengan aturan D27.
 
 ## 6. Penulisan aset
 
@@ -296,6 +348,14 @@ Dievaluasi berurutan, aturan pertama yang cocok yang dipakai. "Aset hidup" berar
   `glpi_ipaddresses`.
 - Perangkat dalam state `review` tidak dibuat dan tidak diperbarui sampai admin melakukan pin
   manual atau datanya berubah.
+- **(rev. 2026-10-06; usulan desain, D23)** Pencarian serial/MAC oleh cron tetap **tidak**
+  dibatasi entity (aturan entity butir 10). Tetapi kecocokan di aturan 5 atau 6 ke aset yang
+  berada **di luar entity pemilik koneksi dan entity di bawahnya** menghasilkan
+  `review/other_entity`: aset anak perusahaan lain tidak pernah ditulis atau diadopsi otomatis.
+  Kecocokan ke aset di dalam cakupan koneksi tetapi di entity yang berbeda dari pemetaan site
+  tetap ditautkan, dengan sinyal `entity` (§6.4).
+- **(rev.)** Aturan 1 tetap tidak menulis aset. Baris perangkatnya dicap entity pemilik koneksi
+  (D27).
 
 ### 6.4 Update, kunci field, dan adopsi
 
@@ -321,8 +381,16 @@ Dievaluasi berurutan, aturan pertama yang cocok yang dipakai. "Aset hidup" berar
 - **Pin manual** dari halaman Devices langsung men-set `is_manual = 1` (aturan hub §4: koreksi
   manusia mengunci barisnya sendiri). "Lepas pin" mengembalikan perangkat ke Resolver pada
   sinkron berikutnya. Pin ke aset yang bukan buatan Mist mengikuti aturan adopsi.
-- Perangkat pindah site di Mist: **entity tidak dipindah otomatis**; dicatat di `signals`
-  sebagai "site berubah". Location ikut berubah hanya kalau `location` dicentang.
+- Perangkat pindah site di Mist: **entity aset tidak dipindah otomatis**; dicatat di `signals`
+  dengan kunci `entity` (entity aset vs entity pemetaan site saat ini). Location ikut berubah
+  hanya kalau `location` dicentang.
+- **(rev. 2026-10-06; D27)** **Baris perangkat** mengikuti pemetaan site saat ini: kalau admin
+  memetakan site, atau perangkat pindah ke site lain di Mist, entity baris dicap ulang pada
+  sinkron berikutnya. Ini bukan pemindahan data bisnis antar perusahaan: baris itu cermin Mist,
+  dan pemetaan site adalah keputusan admin. Aset GLPI-nya tetap di entity semula sampai manusia
+  memindahkannya.
+- **(rev.)** Tautan ke aset di halaman Devices hanya bisa diklik oleh user yang boleh membuka
+  aset itu. User lain melihat teks jenis + nama aset tanpa tautan (aturan entity butir 15).
 
 ### 6.5 Perangkat hilang
 
@@ -340,7 +408,15 @@ diubah. Sinyal ini tidak pernah memengaruhi keputusan Resolver.
 
 ## 7. Alur DeviceSync
 
-1. Baca config. Token kosong → status "belum dikonfigurasi", selesai tanpa error.
+**(rev. 2026-10-06; D24)** Langkah 1–6 dijalankan **untuk setiap koneksi aktif**, satu per satu.
+Tidak ada koneksi → status "belum dikonfigurasi", selesai tanpa error. Kegagalan satu koneksi
+dicatat di `last_sync_status` koneksi itu, dan koneksi berikutnya tetap dijalankan. `/orgs/{org}`
+di bawah adalah `org_key` koneksi tersebut. Setiap baris yang ditulis membawa
+`plugin_mist_connections_id` dan `entities_id` secara eksplisit; cron tidak pernah memakai
+helper pembatas entity (aturan entity butir 10). Penandaan hilang (§6.5) hanya berlaku untuk
+baris koneksi yang sedang disinkron.
+
+1. Baca koneksi. Token kosong → status "belum dikonfigurasi" untuk koneksi itu, tanpa error.
 2. `GET /orgs/{org}/sites` → upsert `sites`. Site yang tidak ada lagi → `is_missing = 1`
    (pemetaannya dipertahankan).
 3. `GET /orgs/{org}/inventory` semua halaman, lalu `GET /orgs/{org}/stats/devices?type=all`
@@ -402,8 +478,13 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
 
 ## 8. Tampilan
 
-### 8.1 Halaman Devices (sektor menu `mist`, entri `device`)
+### 8.1 Halaman Devices (menu bersama ICT Tools, entri `mist`)
 
+- **(rev. 2026-10-06; D29)** Entri menu didaftarkan lewat `\GlpiPlugin\Pgnsuite\Menu::register('mist')`
+  dengan order 70. Plugin tidak lagi punya sektor sidebar sendiri.
+- **(rev.; D23)** Daftar, hitungan, dan export hanya memuat baris di entity aktif user. Ini
+  dikerjakan core, karena `Device` punya kolom `entities_id` sendiri (aturan entity butir 16).
+  Kolom baru: entity dan koneksi.
 - Itemtype `Device` dengan `rawSearchOptions`, sehingga daftar, filter, paging, urutan, dan
   export CSV/PDF memakai mesin search GLPI.
 - Kolom: nama, jenis, model, serial, MAC, site, status Mist, firmware, IP, aset GLPI (tautan),
@@ -415,7 +496,9 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
   - lepas pin;
   - **Pakai nilai Mist** (adopsi);
   - **Coba lagi** (`pending` → diproses di sinkron berikutnya).
-- Tautan "Buka di portal Mist" (`https://manage.ac2.mist.com/...`, host mengikuti region).
+- **(rev.; D28)** Form dan setiap aksi memeriksa barisnya (§9.1), bukan hanya hak profil.
+- Tautan "Buka di portal Mist" (`https://manage.ac2.mist.com/...`). **(rev.)** Host dan
+  organisasi diambil dari koneksi perangkat itu.
 - Tanpa badge hitungan (aturan suite). Badge status per baris harus kontras di tema terang dan
   gelap, dengan warna teks eksplisit.
 
@@ -439,13 +522,27 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
 
 | Bagian | Isi |
 |---|---|
-| Koneksi | Host region; token (terenkripsi, tidak pernah ditampilkan ulang utuh); tombol **Tes koneksi** (`GET /self` → pilih org, tampilkan peran token dan peringatan kalau token punya `write`); catatan bahwa proxy diatur di Setup → General |
-| Itemtype | ap / switch / gateway → itemtype |
-| Field | Centang katalog §6.1; field yang tidak didukung tampil nonaktif dengan alasannya |
-| Pemetaan site | Tabel site (dari sinkron terakhir) → entity + Location; site yang hilang ditandai |
+| Koneksi **(rev.)** | **Daftar koneksi** yang entity-nya bisa diakses user. Per koneksi: nama, **entity pemilik** (field entity standar GLPI), host region, token (terenkripsi, tidak pernah ditampilkan ulang; kosong = tetap, centang = hapus), aktif/nonaktif, tombol **Tes koneksi** (`GET /self` → pilih org, tampilkan peran token dan peringatan kalau token punya `write`). Catatan bahwa proxy diatur di Setup → General. Tombol **Tambah koneksi** untuk anak perusahaan dengan organisasi sendiri (D25) |
+| Itemtype | ap / switch / gateway → itemtype (seluruh instance) |
+| Field | Centang katalog §6.1; field yang tidak didukung tampil nonaktif dengan alasannya (seluruh instance) |
+| Pemetaan site **(rev.)** | **Per koneksi:** tabel site (dari sinkron terakhir) → entity + Location; site yang hilang ditandai. Pilihan entity hanya entity pemilik koneksi dan entity di bawahnya (D26) |
 | Jadwal | `asset_sync_days`; tombol **Jadwalkan sinkron sekarang**; interval alarm normal/cepat (Plan 2) |
 | Alarm nyata (Plan 2) | Kata kunci notes Mist; daftar Status GLPI yang berarti sengaja offline |
-| Status | Sinkron aset terakhir, pengecekan status terakhir, jumlah per state, error terakhir |
+| Status **(rev.)** | **Per koneksi:** sinkron aset terakhir, pengecekan status terakhir, jumlah per state, error terakhir |
+
+**(rev. 2026-10-06)** Aturan Setup untuk entity:
+
+- Koneksi, pemetaan site, dan statusnya hanya tampil dan hanya bisa disimpan oleh pemegang
+  `plugin_mist_config` yang punya akses ke **entity pemilik koneksi** (`can($id, READ / UPDATE)`).
+- Entity yang datang dari form (entity pemilik koneksi, tujuan pemetaan site) tidak pernah
+  dipercaya: dicek dengan `Session::haveAccessToEntity()`, dan untuk pemetaan site juga dicek
+  berada di dalam cakupan koneksi (aturan entity butir 6).
+- Mengubah entity pemilik koneksi yang sudah punya data tidak memindahkan baris yang ada secara
+  diam-diam: baris dicap ulang pada sinkron berikutnya menurut D27, dan Setup menampilkan
+  peringatan itu sebelum menyimpan.
+- Itemtype, field, dan jadwal berlaku untuk seluruh instance. Hanya profil dengan core `config`
+  UPDATE (Super-Admin) yang boleh mengubahnya; pemegang `plugin_mist_config` lain melihatnya
+  tanpa bisa menyimpan.
 
 - Form membawa `_from_pgnsuite`; `echo Html::submit()` / `echo Html::hidden()`.
 - Halaman config mandiri tetap ada lewat URL (pola suite).
@@ -464,11 +561,41 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
   hak penuh di setiap install/upgrade (aturan suite "Super-Admin selalu penuh").
 - `plugin_mist_monitoring` diklaim di hub saat implementasi dimulai.
 
+### 9.1 Pemisahan per entity (rev. 2026-10-06; D23, D27, D28)
+
+Sumber aturan: hub §4 "SUITE ENTITY RULE" butir 1–18. Yang berlaku untuk `mist`:
+
+| Data | Entity berasal dari | Siapa yang melihat |
+|---|---|---|
+| Koneksi | Dipilih admin saat membuat koneksi | Pemegang `plugin_mist_config` dengan akses ke entity itu |
+| Site | Koneksinya | Sama dengan koneksinya (hanya di Setup) |
+| Perangkat (dan alarm, Plan 2) | Dicap saat sinkron: pemetaan site, atau entity pemilik koneksi | User yang entity aktifnya memuat entity baris itu |
+| Pengaturan itemtype, field, jadwal | Tidak ada (seluruh instance) | Semua pemegang `plugin_mist_config`; hanya Super-Admin yang menyimpan |
+
+- **Koneksi bersama (D25, D26):** perangkat di site yang sudah dipetakan terlihat oleh anak
+  perusahaan tujuan pemetaan. Perangkat di site yang belum dipetakan hanya terlihat oleh entity
+  pemilik koneksi.
+- **Baca:** `Device::showForm()` lewat `can($id, READ)`. Daftar dibatasi core. Sub-tab Monitoring
+  (Plan 2) hanya membaca baris yang tertaut ke aset yang sedang dibuka, dan aset itu sudah
+  dicek core.
+- **Tulis (D28):** pin, lepas pin, "Pakai nilai Mist", dan "Coba lagi" masing-masing memanggil
+  `can($id, UPDATE)` pada baris perangkat. Aksi yang menyentuh aset (pin, "Pakai nilai Mist")
+  juga memanggil `can($items_id, UPDATE)` pada **aset tujuan**, sehingga entity aset ikut dicek.
+  Id dari request yang gagal dicek menghasilkan penolakan, bukan pesan sukses.
+- **Pin manual** hanya menawarkan aset yang terlihat dari entity baris: aset di entity itu, atau
+  di entity leluhur dan rekursif (aturan entity butir 9).
+- **Cron** tidak dibatasi entity, dan menuliskan entity secara eksplisit di setiap baris dan
+  setiap aset (butir 10).
+- `is_recursive` tidak dipakai di tabel mana pun, dan tidak ada yang men-set berbagi ke bawah
+  secara otomatis (butir 13).
+- **Belum masuk v1:** transfer baris antar entity dan reaksi terhadap transfer aset
+  (`Hooks::ITEM_TRANSFER`), butir 14–15; keduanya di versi MAJOR berikutnya.
+
 ## 10. Penanganan error dan ketersediaan
 
 | Kejadian | Perilaku |
 |---|---|
-| Mist tidak terjangkau (jaringan/DNS/timeout/proxy) | Sinkron dibatalkan tanpa perubahan. Data lokal dan aset tetap. Setup dan Monitoring menampilkan peringatan basi (D16) |
+| Mist tidak terjangkau (jaringan/DNS/timeout/proxy) | Sinkron **koneksi itu** dibatalkan tanpa perubahan; koneksi lain tetap berjalan (rev. 2026-10-06). Data lokal dan aset tetap. Setup dan Monitoring menampilkan peringatan basi (D16) |
 | 401/403 atau `{"detail": …}` | Sama, dengan pesan "token ditolak" |
 | 404 / respons HTML / bentuk JSON tak terduga | Sama, dengan pesan "respons Mist tidak dikenali" |
 | 429 | Berhenti; dicoba di jadwal berikutnya. Header retry dicatat |
@@ -523,6 +650,13 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
    `24.4R1-S2.15`; 6 switch tidak punya data stats sama sekali (`ip`, `version`, `uptime` kosong).
    `num_clients` switch belum dicek (Plan 2).
 7. Kapabilitas definisi **Security** (hanya relevan kalau gateway Mist muncul).
+8. **(rev. 2026-10-06) Entity pemilik koneksi bersama ORG-A.** User memilihnya saat membuat
+   koneksi pertama di Setup. Entity itulah yang melihat perangkat dari site yang belum
+   dipetakan, dan semua tujuan pemetaan site harus berada di bawahnya.
+9. **(rev.) Pohon entity di VM**: apakah semua anak perusahaan yang memakai organisasi ORG-A
+   berada di bawah entity pemilik itu. Kalau ada yang di luar, site-nya tidak bisa dipetakan
+   sampai koneksi dipindah ke entity yang lebih tinggi.
+10. **(rev.) Uji dua entity di VM** (§14 runbook langkah 8): dicek di layar, bukan hanya SQL.
 
 ## 14. Pengujian dan rilis
 
@@ -542,7 +676,15 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
     notes Mist / Status GLPI, dan jenis alarm tidak dikenal = `real`;
   - satu sumber konstanta untuk state, alasan review, dan field (dropdown, resolver,
     controller);
-  - skema: kunci `UNSIGNED`, tanggal `TIMESTAMP`.
+  - skema: kunci `UNSIGNED`, tanggal `TIMESTAMP`;
+  - **(rev. 2026-10-06)** entity: DeviceSync mencap entity pemetaan site, atau entity pemilik
+    koneksi untuk site yang belum dipetakan; kecocokan ke aset di luar cakupan koneksi →
+    `review/other_entity` tanpa penulisan; kegagalan satu koneksi tidak mengubah data koneksi
+    lain; penandaan hilang hanya di koneksi yang disinkron;
+  - **(rev.)** pemetaan site menolak entity di luar cakupan koneksi;
+  - **(rev.)** setiap aksi di `front/device.form.php` memanggil `can()` pada baris, dan pada
+    aset tujuan untuk pin dan "Pakai nilai Mist"; token tidak pernah muncul di HTML form
+    koneksi.
 
   Setiap uji regresi harus **terlihat merah dulu** dengan bug dimasukkan kembali.
 - **`tools/selfcheck.php` di VM** (boot via `vendor/autoload.php` + Kernel, bukan
@@ -550,10 +692,14 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
   - tabel;
   - hak akses;
   - baris AutoUpdateSystem;
-  - SHA ConfigTab r3 dan AssetTab r1;
+  - SHA **(rev.)** Menu r1 (`FC0B9621…CBFE`), ConfigTab r4 (`F94A80C1…80FA`), dan AssetTab r2
+    (`F8629CCA…2466`), sama dengan salinan kanonik suite;
   - kelas itemtype tujuan termuat dan kapabilitasnya;
-  - token bisa didekripsi;
-  - koneksi `GET /self`.
+  - **(rev.)** token **setiap koneksi aktif** bisa didekripsi dan tidak tersimpan sebagai teks
+    biasa;
+  - **(rev.)** `GET /self` per koneksi aktif;
+  - **(rev.)** tidak ada baris perangkat dengan koneksi yang tidak ada, dan entity setiap baris
+    berada di dalam cakupan koneksinya.
 - **Runbook VM:**
   1. Selfcheck.
   2. Sinkron pertama **tanpa satu pun site dipetakan** → semua perangkat `site_unmapped`, **0 aset
@@ -563,9 +709,22 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
   5. Uji kunci: ubah satu field di aset buatan Mist → sinkron → pastikan di layar nilainya tetap.
   6. Uji adopsi pada satu switch yang sudah ada di GLPI, kalau ada.
   7. Uji Mist tidak terjangkau (DR-SOV-01).
+  8. **(rev. 2026-10-06) Uji dua entity:** login sebagai user anak perusahaan A (bukan
+     Super-Admin, tanpa akses ke B). Di layar: daftar Devices hanya memuat perangkat A; membuka
+     URL form perangkat B ditolak; aksi dengan id perangkat B ditolak; export hanya memuat A;
+     perangkat dari site yang belum dipetakan tidak terlihat (kecuali A pemilik koneksi).
+
+  Langkah 2 sekarang didahului **membuat koneksi pertama** dan memilih entity pemiliknya
+  (§13 butir 8).
 
   Langkah yang bergantung pada data produksi (perangkat hilang, serial ganda, `other_source`,
-  adopsi) punya pilihan *"belum teruji di produksi"*.
+  `other_entity`, adopsi) punya pilihan *"belum teruji di produksi"*.
+- **Pengerjaan ulang sebelum `0.1.0` (rev. 2026-10-06).** Urutan disepakati dengan orchestrator
+  (hub §7, 2026-10-04): (1) pemeriksaan baris dan aset pada aksi Devices; (2) `entities_id` di
+  perangkat dan pembatasan daftar; (3) tabel koneksi, sinkron per koneksi, dan Setup; (4) menu
+  bersama, file bersama Menu r1 / ConfigTab r4 / AssetTab r2 beserta SHA yang dipin di uji dan
+  selfcheck, dan `author` = `ICT`. Ini menjadi plan tersendiri; Task 15 Plan 1 (bump versi dan
+  rilis) dikerjakan setelahnya. Entri §7 hub ditulis setelah revisi ini disetujui user.
 - **Rilis:**
   - versi pertama `0.1.0`;
   - tag lokal setiap versi;

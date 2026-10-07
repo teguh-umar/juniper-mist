@@ -83,5 +83,5 @@ if (isset($_POST['schedule_now'])) {
     Html::back();
 }
 
-$menus = ['central' => ['mist', 'device'], 'helpdesk' => []];
+$menus = ['central' => [\GlpiPlugin\Pgnsuite\Menu::SECTOR, 'mist', 'device'], 'helpdesk' => []];
 Connection::displayFullPageForItem($id, $menus, []);

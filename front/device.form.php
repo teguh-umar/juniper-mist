@@ -41,5 +41,5 @@ if ($get_id <= 0) {
     Html::redirect(Device::getSearchURL());
 }
 
-$menus = ['central' => ['mist', 'device'], 'helpdesk' => []];
+$menus = ['central' => [\GlpiPlugin\Pgnsuite\Menu::SECTOR, 'mist', 'device'], 'helpdesk' => []];
 Device::displayFullPageForItem($get_id, $menus, []);

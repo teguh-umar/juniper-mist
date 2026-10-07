@@ -49,6 +49,7 @@ if (Session::haveRight('config', READ)) {
 }
 
 // Standalone page for Mist admins without core `config` READ. No menu entry.
-Html::header('Juniper Mist', '', 'mist', 'device');
+Html::header('Juniper Mist', '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'mist', 'device');
+\GlpiPlugin\Pgnsuite\Menu::renderSubNav('mist', 'device');
 SuiteConfig::showForm();
 Html::footer();

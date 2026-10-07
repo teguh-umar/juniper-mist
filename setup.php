@@ -3,7 +3,7 @@
 /**
  * Mist - Juniper Mist cloud <-> GLPI 11 integration (PGN GLPI Suite plugin #8)
  *
- * @author  PGN ICT
+ * @author  ICT
  * @license GPL-3.0-or-later
  */
 
@@ -19,7 +19,7 @@ function plugin_version_mist()
     return [
         'name'         => 'Juniper Mist',
         'version'      => PLUGIN_MIST_VERSION,
-        'author'       => 'PGN ICT',
+        'author'       => 'ICT',
         'license'      => 'GPL-3.0-or-later',
         'homepage'     => '',
         'requirements' => [
@@ -53,8 +53,13 @@ function plugin_init_mist()
 
     \Plugin::registerClass(\GlpiPlugin\Mist\Profile::class, ['addtabon' => ['Profile']]);
 
-    // Array-of-classes value is mandatory for a NEW sector (hub §4).
-    $PLUGIN_HOOKS['menu_toadd']['mist'] = ['mist' => [\GlpiPlugin\Mist\Menu::class]];
+    // Shared suite sidebar menu, one entry per plugin (hub §5). The first plugin that loads
+    // supplies the class.
+    if (!class_exists(\GlpiPlugin\Pgnsuite\Menu::class, false)) {
+        require_once __DIR__ . '/lib/pgnsuite/Menu.php';
+    }
+    \GlpiPlugin\Pgnsuite\Menu::register('mist');
+    $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\Menu::HOOK]['mist'] = \GlpiPlugin\Mist\Menu::class . '::entry';
 
     // Shared "PGN Suite" tab on Setup > General (hub §5). class_exists(..., false) skips the
     // autoloader, which would look for a nonexistent plugins/pgnsuite/.

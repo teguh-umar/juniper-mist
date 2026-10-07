@@ -5,6 +5,7 @@ namespace GlpiPlugin\Mist;
 use GlpiPlugin\Mist\Assets\Capabilities;
 use GlpiPlugin\Mist\Assets\ItemtypeMap;
 use GlpiPlugin\Mist\Matching\DbAssetLookup;
+use GlpiPlugin\Mist\Sync\DbConnectionStore;
 
 /** Runtime checks against the real GLPI + DB. Run on the VM via tools/selfcheck.php. */
 final class SelfCheck
@@ -15,7 +16,7 @@ final class SelfCheck
         return [
             'schema/tables' => static function (): void {
                 global $DB;
-                self::assert($DB->tableExists('glpi_plugin_mist_devices') && $DB->tableExists('glpi_plugin_mist_sites'), 'mist tables missing - re-run plugin:install');
+                self::assert($DB->tableExists('glpi_plugin_mist_devices') && $DB->tableExists('glpi_plugin_mist_sites') && $DB->tableExists('glpi_plugin_mist_connections') && $DB->fieldExists('glpi_plugin_mist_devices', 'entities_id'),'mist tables missing - re-run plugin:install');
             },
             'rights/registered' => static function (): void {
                 $all = array_keys(\ProfileRight::getAllPossibleRights());
@@ -43,12 +44,34 @@ final class SelfCheck
                 $aus = new \AutoUpdateSystem();
                 self::assert($aus->getFromDB((int) Config::get('autoupdatesystems_id')) && $aus->fields['name'] === 'Juniper Mist', 'AutoUpdateSystem "Juniper Mist" missing - re-run plugin:install');
             },
-            'config/token-secured' => static function (): void {
-                self::assert((new \GLPIKey())->isConfigSecured(Config::CONTEXT, 'api_token'), 'api_token is not a secured config');
-                $raw = Config::get('api_token');
-                self::assert($raw !== '', 'Setup > Juniper Mist: no API token stored');
-                self::assert(Config::token() !== '', 'api_token cannot be decrypted with this instance key (stored in clear text or with another key) - re-enter it in Setup');
-                self::assert($raw !== Config::token(), 'api_token is stored in clear text');
+            'connections/secured' => static function (): void {
+                self::assert(in_array('glpi_plugin_mist_connections.api_token', (new \GLPIKey())->getFields(), true), 'api_token column is not a registered secured field');
+                $rows = (new DbConnectionStore())->active();
+                self::assert($rows !== [], 'Setup > Juniper Mist: no active connection');
+                foreach ($rows as $row) {
+                    self::assert((string) $row['api_token'] !== '', "connection #{$row['id']}: no API token stored");
+                    self::assert(Connection::token($row) !== '', "connection #{$row['id']}: token cannot be decrypted with this instance key (stored in clear text or with another key) - re-enter it");
+                    self::assert((string) $row['api_token'] !== Connection::token($row), "connection #{$row['id']}: token is stored in clear text");
+                }
+            },
+            'connections/orphans' => static function (): void {
+                global $DB;
+                foreach (['glpi_plugin_mist_sites', 'glpi_plugin_mist_devices'] as $table) {
+                    $n = count($DB->request(['SELECT' => ['id'], 'FROM' => $table, 'WHERE' => ['NOT' => ['plugin_mist_connections_id' => array_column(iterator_to_array($DB->request(['SELECT' => ['id'], 'FROM' => 'glpi_plugin_mist_connections']), false), 'id') ?: [-1]]]]));
+                    self::assert($n === 0, "{$n} row(s) in {$table} belong to no connection (development leftovers: DELETE FROM {$table} WHERE plugin_mist_connections_id NOT IN (SELECT id FROM glpi_plugin_mist_connections))");
+                }
+            },
+            'connections/scope' => static function (): void {
+                global $DB;
+                foreach ((new DbConnectionStore())->active() as $row) {
+                    $scope = Connection::scope((int) $row['entities_id']);
+                    foreach ($DB->request(['SELECT' => ['device_key', 'entities_id'], 'FROM' => 'glpi_plugin_mist_devices', 'WHERE' => ['plugin_mist_connections_id' => (int) $row['id']]]) as $dev) {
+                        self::assert(\GlpiPlugin\Mist\EntityScope::inScope((int) $dev['entities_id'], $scope), "device {$dev['device_key']} has entity {$dev['entities_id']} outside the scope of connection #{$row['id']} (run a sync to re-stamp it)");
+                    }
+                    foreach ($DB->request(['SELECT' => ['site_key', 'entities_id'], 'FROM' => 'glpi_plugin_mist_sites', 'WHERE' => ['plugin_mist_connections_id' => (int) $row['id'], 'entities_id' => ['>', 0]]]) as $site) {
+                        self::assert(\GlpiPlugin\Mist\EntityScope::inScope((int) $site['entities_id'], $scope), "site {$site['site_key']} is mapped outside the scope of connection #{$row['id']}");
+                    }
+                }
             },
             'suite/lib-shas' => static function (): void {
                 $expected = [
@@ -91,9 +114,11 @@ final class SelfCheck
             },
             'mist/connection' => static function (): void {
                 // Expected to FAIL until VM egress to the Mist host is open (spec §13 item 1).
-                $client = Cron::buildClient();
-                $privs  = $client->orgPrivileges($client->self());
-                self::assert($privs !== [], 'connected, but the token has no organisation privilege');
+                foreach ((new DbConnectionStore())->active() as $row) {
+                    $client = Cron::buildClient($row);
+                    $privs  = $client->orgPrivileges($client->self());
+                    self::assert($privs !== [], "connection #{$row['id']}: connected, but the token has no organisation privilege");
+                }
             },
         ];
     }

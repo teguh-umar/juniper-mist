@@ -51,7 +51,8 @@ final class ConnectionInput
             }
         }
 
-        $values['is_active'] = !empty($post['is_active']) ? 1 : 0;
+        // Absent key keeps the stored value (rename, massive action); an add defaults to active.
+        $values['is_active'] = (int) !empty($post['is_active'] ?? ($stored['is_active'] ?? 1));
 
         return ['values' => $values, 'errors' => $errors];
     }

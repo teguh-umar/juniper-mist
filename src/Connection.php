@@ -70,7 +70,8 @@ class Connection extends CommonDBTM
             }
             return false;
         }
-        $managed = ['name', 'entities_id', 'mist_host', 'api_token', 'api_token_clear', 'is_active'];
+        // Status columns are written only by DbConnectionStore::saveStatus(), never by a form post.
+        $managed = ['name', 'entities_id', 'mist_host', 'api_token', 'api_token_clear', 'is_active', 'org_key', 'org_name', 'token_roles', 'last_sync_at', 'last_sync_status', 'last_sync_counts'];
         return $r['values'] + array_diff_key($input, array_flip($managed));
     }
 

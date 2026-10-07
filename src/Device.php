@@ -4,6 +4,7 @@ namespace GlpiPlugin\Mist;
 
 use CommonDBTM;
 use Dropdown;
+use Entity;
 use GlpiPlugin\Mist\Assets\AssetPlanner;
 use GlpiPlugin\Mist\Assets\FieldCatalog;
 use GlpiPlugin\Mist\Assets\GlpiAssetGateway;
@@ -43,6 +44,12 @@ class Device extends CommonDBTM
     public static function canPurge(): bool
     {
         return false;
+    }
+
+    /** Actions on a device are Setup-level (spec §9): plugin_mist_config UPDATE, not the READ-only monitoring right. */
+    public static function canUpdate(): bool
+    {
+        return Session::haveRight(RightDefinition::CONFIG, UPDATE);
     }
 
     /** @param string[] $allowed */
@@ -88,12 +95,19 @@ class Device extends CommonDBTM
 
     public function pin(int $id, string $itemtype, int $items_id): ?string
     {
+        if (!$this->can($id, UPDATE)) {
+            return __('You cannot change this device', 'mist');
+        }
         $error = self::validatePin($itemtype, $items_id, self::mappedItemtypes());
         if ($error !== null) {
             return $error;
         }
         if ((new DbAssetLookup([$itemtype]))->linkState($itemtype, $items_id) !== 'live') {
             return __('That asset does not exist or is in the trash', 'mist');
+        }
+        $error = $this->assetGuard($itemtype, $items_id, true);
+        if ($error !== null) {
+            return $error;
         }
         // Changing the target locks the row itself (hub §4): no separate "manual" tick to forget.
         $this->update([
@@ -111,8 +125,11 @@ class Device extends CommonDBTM
         return null;
     }
 
-    public function unpin(int $id): void
+    public function unpin(int $id): ?string
     {
+        if (!$this->can($id, UPDATE)) {
+            return __('You cannot change this device', 'mist');
+        }
         $this->update([
             'id'           => $id,
             'itemtype'     => '',
@@ -122,13 +139,21 @@ class Device extends CommonDBTM
             'match_state'  => State::PENDING,
         ]);
         Cron::scheduleNow();
+        return null;
     }
 
     /** "Use Mist values": unlock the adopted fields, write Mist's values, clear the diff. */
     public function applyMistValues(int $id): ?string
     {
-        if (!$this->getFromDB($id) || (int) $this->fields['items_id'] <= 0) {
+        if (!$this->can($id, UPDATE)) {
+            return __('You cannot change this device', 'mist');
+        }
+        if ((int) $this->fields['items_id'] <= 0) {
             return __('This device is not linked to an asset', 'mist');
+        }
+        $error = $this->assetGuard((string) $this->fields['itemtype'], (int) $this->fields['items_id'], false);
+        if ($error !== null) {
+            return $error;
         }
         $diff  = json_decode((string) $this->fields['adoption_diff'], true) ?: [];
         $write = self::mistValuesToWrite($diff);
@@ -146,12 +171,35 @@ class Device extends CommonDBTM
         return null;
     }
 
-    public function retry(int $id): void
+    public function retry(int $id): ?string
     {
+        if (!$this->can($id, UPDATE)) {
+            return __('You cannot change this device', 'mist');
+        }
         $this->update(['id' => $id, 'match_state' => State::PENDING, 'last_error' => '']);
         Cron::scheduleNow();
+        return null;
     }
 
+    /**
+     * The user must be allowed to change the asset (core checks its entity). Pinning also needs
+     * the asset to be visible from this row's entity (suite rule 9); an already-linked asset
+     * (apply Mist values) was matched by the sync and is only rights-checked.
+     */
+    private function assetGuard(string $itemtype, int $items_id, bool $require_linkable): ?string
+    {
+        $asset = getItemForItemtype($itemtype);
+        if (!$asset instanceof CommonDBTM || !$asset->can($items_id, UPDATE)) {
+            return __('You cannot change that asset', 'mist');
+        }
+        if ($require_linkable) {
+            $row_entity = (int) $this->fields['entities_id'];
+            if (!EntityScope::assetLinkable($row_entity, (int) $asset->fields['entities_id'], !empty($asset->fields['is_recursive']), array_values(array_map('intval', getAncestorsOf('glpi_entities', $row_entity))))) {
+                return __('That asset is not visible from the entity of this device', 'mist');
+            }
+        }
+        return null;
+    }
     public function rawSearchOptions()
     {
         $t = self::getTable();
@@ -178,6 +226,7 @@ class Device extends CommonDBTM
             $o(18, 'is_adopted', __('Adopted existing asset', 'mist'), 'bool'),
             $o(19, 'is_manual', __('Pinned manually', 'mist'), 'bool'),
             $o(20, 'last_error', __('Last error', 'mist'), 'text'),
+            ['id' => 80, 'table' => 'glpi_entities', 'field' => 'completename', 'name' => Entity::getTypeName(1), 'datatype' => 'dropdown', 'massiveaction' => false],
         ];
     }
 
@@ -234,15 +283,19 @@ class Device extends CommonDBTM
             return '-';
         }
         $asset = getItemForItemtype($itemtype);
-        if (!$asset instanceof CommonDBTM || !$asset->getFromDB($items_id)) {
+        if (!$asset instanceof CommonDBTM) {
             return htmlescape($itemtype . ' #' . $items_id);
+        }
+        // Rule 15: no live asset data and no link for a user who cannot open the asset.
+        if (!$asset->can($items_id, READ)) {
+            return htmlescape($asset::getTypeName(1) . ' #' . $items_id);
         }
         return $asset->getLink();
     }
 
     public function showForm($ID, array $options = [])
     {
-        if (!$this->getFromDB((int) $ID)) {
+        if (!$this->can((int) $ID, READ)) {
             return false;
         }
         $f = $this->fields;
@@ -290,14 +343,14 @@ class Device extends CommonDBTM
             echo '</table>';
         }
 
-        if (Session::haveRight(RightDefinition::CONFIG, UPDATE)) {
+        if ($this->can((int) $ID, UPDATE)) {
             echo "<form method='post' action='" . htmlescape(self::getFormURL()) . "' class='d-flex flex-wrap align-items-center gap-2 mt-3'>";
             echo Html::hidden('id', ['value' => (int) $ID]);
             Dropdown::showSelectItemFromItemtypes([
                 'itemtypes'        => self::mappedItemtypes(),
                 'itemtype_name'    => 'itemtype',
                 'items_id_name'    => 'items_id',
-                'entity_restrict'  => -1,
+                'entity_restrict'  => (int) $f['entities_id'],
                 'default_itemtype' => $f['itemtype'] !== '' ? $f['itemtype'] : 0,
             ]);
             echo Html::submit(__('Pin to this asset', 'mist'), ['name' => 'pin', 'class' => 'btn btn-primary']);

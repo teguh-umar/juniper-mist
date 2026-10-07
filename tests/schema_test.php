@@ -29,7 +29,7 @@ foreach ($tables as [, $table, $body]) {
     }
 }
 $devices = $cols_of['glpi_plugin_mist_devices'] ?? [];
-foreach (['device_key', 'mac', 'serial', 'name', 'hostname', 'model', 'sku', 'device_type', 'site_key', 'ip_address', 'firmware', 'status', 'uptime_seconds', 'mist_last_seen', 'notes', 'status_synced_at', 'itemtype', 'items_id', 'match_state', 'match_source', 'review_reason', 'is_adopted', 'adoption_diff', 'signals', 'is_manual', 'is_missing', 'missing_since', 'last_error', 'last_sync', 'date_creation', 'date_mod'] as $c) {
+foreach (['entities_id', 'device_key', 'mac', 'serial', 'name', 'hostname', 'model', 'sku', 'device_type', 'site_key', 'ip_address', 'firmware', 'status', 'uptime_seconds', 'mist_last_seen', 'notes', 'status_synced_at', 'itemtype', 'items_id', 'match_state', 'match_source', 'review_reason', 'is_adopted', 'adoption_diff', 'signals', 'is_manual', 'is_missing', 'missing_since', 'last_error', 'last_sync', 'date_creation', 'date_mod'] as $c) {
     check("devices.{$c} exists", isset($devices[$c]));
 }
 $sites = $cols_of['glpi_plugin_mist_sites'] ?? [];
@@ -46,5 +46,8 @@ check('item-type defaults only fill empty keys', str_contains($src, "Config::get
 $un = (string) @file_get_contents(MIST_ROOT . '/install/uninstall.php');
 check('uninstall drops both tables', str_contains($un, 'glpi_plugin_mist_devices') && str_contains($un, 'glpi_plugin_mist_sites'));
 check('uninstall keeps the AutoUpdateSystem row (assets still reference it)', !str_contains($un, 'AutoUpdateSystem'));
+
+check('devices.entities_id is indexed', str_contains($src, 'KEY `entities_id` (`entities_id`)'));
+check('upgrade adds entities_id to an existing devices table', str_contains($src, 'ALTER TABLE') && str_contains($src, 'function plugin_mist_upgrade_schema'));
 
 done();

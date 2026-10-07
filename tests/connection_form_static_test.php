@@ -1,0 +1,29 @@
+<?php
+
+require __DIR__ . '/bootstrap.php';
+
+$ctl  = (string) file_get_contents(MIST_ROOT . '/front/connection.form.php');
+$form = (string) file_get_contents(MIST_ROOT . '/src/Connection.php');
+
+check('every action checks the ROW with check() (suite rule 17)', substr_count($ctl, '$conn->check(') === 6);
+check('add checks CREATE with the posted input', str_contains($ctl, '$conn->check(-1, CREATE, $_POST)'));
+check('purge checks PURGE', str_contains($ctl, '$conn->check($id, PURGE)'));
+check('controller never calls checkCSRF', !str_contains($ctl, 'checkCSRF'));
+check('site map saved only through SiteMap::sanitize with the allowed targets', str_contains($ctl, 'SiteMap::sanitize(') && str_contains($ctl, 'Connection::allowedTargets('));
+check('rejected site targets are reported, not silently dropped', str_contains($ctl, "\$r['rejected']"));
+check('test connection refuses an organisation another connection already uses', str_contains($ctl, 'orgTakenElsewhere('));
+check('test connection saves through the whitelisted status writer', str_contains($ctl, '->saveStatus($id, ['));
+check('test connection uses the STORED token (never unsaved edits)', str_contains($ctl, 'Cron::buildClient($row)'));
+check('schedule now never runs the sync inline', str_contains($ctl, 'Cron::scheduleNow()') && !str_contains($ctl, 'cronDeviceSync('));
+
+check('token input never carries the stored value', (bool) preg_match('/name="api_token" value=""/', $form));
+check('stored token is only mentioned as a placeholder / clear tick', !str_contains($form, "htmlescape(\$f['api_token'])"));
+check('owner entity uses the standard Entity dropdown', str_contains($form, '\\Entity::dropdown(') && str_contains($form, "'name'   => 'entities_id'"));
+check('site map targets limited to the allowed list', str_contains($form, "'condition' => ['glpi_entities.id' =>"));
+check('an inaccessible mapped entity is kept via a hidden input, not silently unmapped', str_contains($form, "Html::hidden('sitemap["));
+check('showForm refuses a row the user cannot read', str_contains($form, 'if (!$this->can($ID, READ))'));
+check('owner change warning shown', str_contains($form, 'stamped again at the next sync'));
+check('DOM ids are prefixed mist-', !preg_match('/\bid="(?!mist-)[a-z_]+"/', $form));
+check('no count badges', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $form));
+
+done();

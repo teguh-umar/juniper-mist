@@ -5,7 +5,7 @@ require __DIR__ . '/bootstrap.php';
 $src = (string) file_get_contents(MIST_ROOT . '/setup.php');
 check('csrf compliant', str_contains($src, "\$PLUGIN_HOOKS['csrf_compliant']['mist'] = true"));
 check('connection token registered as a secured field', str_contains($src, "\$PLUGIN_HOOKS['secured_fields']['mist'] = ['glpi_plugin_mist_connections.api_token']"));
-check('token secured via core',str_contains($src, "\$PLUGIN_HOOKS['secured_configs']['mist'] = \\GlpiPlugin\\Mist\\Config::SECURED"));
+check('instance config no longer registers a secured token', !str_contains($src, "secured_configs"));
 check('rights tab on Profile', str_contains($src, "registerClass(\\GlpiPlugin\\Mist\\Profile::class, ['addtabon' => ['Profile']])"));
 check('own sector (array-of-classes form)', str_contains($src, "\$PLUGIN_HOOKS['menu_toadd']['mist'] = ['mist' => [\\GlpiPlugin\\Mist\\Menu::class]]"));
 check('ConfigTab loaded without autoloader', str_contains($src, "class_exists(\\GlpiPlugin\\Pgnsuite\\ConfigTab::class, false)"));

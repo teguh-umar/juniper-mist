@@ -29,4 +29,7 @@ check('owner change warning shown', str_contains($form, 'stamped again at the ne
 check('DOM ids are prefixed mist-', !preg_match('/\bid="(?!mist-)[a-z_]+"/', $form));
 check('no count badges', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $form));
 
+$locdd = (string) strstr((string) strstr($form, '\Location::dropdown('), ']);', true);
+check('site map Location dropdown is limited to the allowed entities, never entity -1', $locdd !== '' && !str_contains($locdd, "'entity'   => -1") && !preg_match("/'entity'\s*=>\s*-1/", $locdd) && str_contains($locdd, '$allowed'));
+check('controller passes a location visibility closure built on EntityScope::assetLinkable', str_contains($ctl, 'EntityScope::assetLinkable(') && str_contains($ctl, 'getFromDB('));
 done();

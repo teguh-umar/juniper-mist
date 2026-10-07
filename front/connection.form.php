@@ -3,6 +3,7 @@
 use GlpiPlugin\Mist\Config;
 use GlpiPlugin\Mist\Connection;
 use GlpiPlugin\Mist\Cron;
+use GlpiPlugin\Mist\EntityScope;
 use GlpiPlugin\Mist\Mist\ClientException;
 use GlpiPlugin\Mist\RightDefinition;
 use GlpiPlugin\Mist\SiteMap;
@@ -66,10 +67,16 @@ if (isset($_POST['test_connection'])) {
 if (isset($_POST['save_sitemap'])) {
     $conn->check($id, UPDATE);
     $store = new DbSiteStore($id);
-    $r     = SiteMap::sanitize((array) ($_POST['sitemap'] ?? []), array_column($store->rows(), 'site_key'), Connection::allowedTargets((int) $conn->fields['entities_id']));
+    $r     = SiteMap::sanitize((array) ($_POST['sitemap'] ?? []), array_column($store->rows(), 'site_key'), Connection::allowedTargets((int) $conn->fields['entities_id']), static function (int $locations_id, int $entity_id): bool {
+        $loc = new Location();
+        if (!$loc->getFromDB($locations_id)) {
+            return false;
+        }
+        return EntityScope::assetLinkable($entity_id, (int) $loc->fields['entities_id'], !empty($loc->fields['is_recursive']), getAncestorsOf('glpi_entities', $entity_id));
+    });
     $store->saveMapping($r['map']);
     if ($r['rejected'] !== []) {
-        Session::addMessageAfterRedirect(htmlescape(sprintf(__('%d site(s) were not saved: the entity is outside this connection or not accessible to you', 'mist'), count($r['rejected']))), false, ERROR);
+        Session::addMessageAfterRedirect(htmlescape(sprintf(__('%d site(s) were not saved: the entity is outside this connection or not accessible to you, or the location is not visible from that entity', 'mist'), count($r['rejected']))), false, ERROR);
     } else {
         Session::addMessageAfterRedirect(__s('Site map saved', 'mist'));
     }

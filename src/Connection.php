@@ -244,7 +244,9 @@ class Connection extends CommonDBTM
             \Location::dropdown([
                 'name'     => 'sitemap[' . $k . '][locations_id]',
                 'value'    => (int) $row['locations_id'],
-                'entity'   => -1,
+                // Only the entities this user may map to (and, core adds them, recursive locations of their ancestors).
+                'entity'   => $allowed !== [] ? $allowed : [-1],
+                'entity_sons' => false,
                 'readonly' => !$canedit,
                 'rand'     => 'l' . md5($k),
             ]);

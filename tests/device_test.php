@@ -41,4 +41,6 @@ check('asset link only for a user who can open the asset (rule 15)', str_contain
 check('pin picker limited to the row entity (rule 9)', str_contains($src, "'entity_restrict'  => (int) \$f['entities_id']"));
 check('entity search option present (core restricts the list, rule 16)', str_contains($src, "'table' => 'glpi_entities'"));
 
+check('form reads its connection through Connection with a rights check (rules 5, 17)', str_contains($src, 'new Connection()') && str_contains($src, '->can($cid, READ)'));
+check('form no longer reads the connection row unrestricted', !str_contains($src, 'DbConnectionStore())->find('));
 done();

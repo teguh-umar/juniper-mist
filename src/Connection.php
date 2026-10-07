@@ -137,6 +137,7 @@ class Connection extends CommonDBTM
             'name'   => 'entities_id',
             'value'  => (int) $f['entities_id'],
             'entity' => -1,
+            'readonly' => !$canedit,
             'rand'   => 'mistconn',
         ]);
         echo '<div class="form-hint">' . __s('Devices of sites that are not mapped belong to this entity, and sites can only be mapped to it or the entities below it. When you change it, the device rows of this connection are stamped again at the next sync; GLPI assets stay where they are.', 'mist') . '</div></div>';
@@ -223,10 +224,9 @@ class Connection extends CommonDBTM
             $stored = (int) $row['entities_id'];
             echo '<tr><td>' . htmlescape($row['name']) . ($row['is_missing'] ? ' <span class="text-warning">(' . __s('no longer in Mist', 'mist') . ')</span>' : '') . '</td><td>';
             if ($stored > 0 && !in_array($stored, $allowed, true)) {
-                // Mapped by someone with wider access: show it, keep it, never unmap it by accident.
+                // Mapped by someone with wider access: show it read-only and post nothing for it;
+                // saveMapping only updates posted keys, so the stored mapping stays as it is.
                 echo htmlescape(\Dropdown::getDropdownName('glpi_entities', $stored)) . ' <span class="text-muted">(' . __s('not editable by you', 'mist') . ')</span>';
-                echo Html::hidden('sitemap[' . $k . '][entities_id]', ['value' => $stored]);
-                echo Html::hidden('sitemap[' . $k . '][locations_id]', ['value' => (int) $row['locations_id']]);
                 echo '</td><td>' . htmlescape((string) \Dropdown::getDropdownName('glpi_locations', (int) $row['locations_id'])) . '</td></tr>';
                 continue;
             }

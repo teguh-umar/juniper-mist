@@ -20,7 +20,10 @@ check('token input never carries the stored value', (bool) preg_match('/name="ap
 check('stored token is only mentioned as a placeholder / clear tick', !str_contains($form, "htmlescape(\$f['api_token'])"));
 check('owner entity uses the standard Entity dropdown', str_contains($form, '\\Entity::dropdown(') && str_contains($form, "'name'   => 'entities_id'"));
 check('site map targets limited to the allowed list', str_contains($form, "'condition' => ['glpi_entities.id' =>"));
-check('an inaccessible mapped entity is kept via a hidden input, not silently unmapped', str_contains($form, "Html::hidden('sitemap["));
+check('a row mapped outside the user\'s targets posts no sitemap field (no false rejection)', !str_contains($form, "Html::hidden('sitemap["));
+$sitestore = (string) file_get_contents(MIST_ROOT . '/src/Sync/DbSiteStore.php');
+check('saveMapping updates only posted keys, so unposted rows keep their mapping', str_contains($sitestore, 'foreach ($map as $site_key => $m)'));
+check('owner entity dropdown is read-only without UPDATE', str_contains($form, "'entity' => -1,\n            'readonly' => !\$canedit,\n            'rand'   => 'mistconn'"));
 check('showForm refuses a row the user cannot read', str_contains($form, 'if (!$this->can($ID, READ))'));
 check('owner change warning shown', str_contains($form, 'stamped again at the next sync'));
 check('DOM ids are prefixed mist-', !preg_match('/\bid="(?!mist-)[a-z_]+"/', $form));

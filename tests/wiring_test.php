@@ -17,10 +17,11 @@ $sc = (string) file_get_contents(MIST_ROOT . '/tools/selfcheck.php');
 check('selfcheck boots the Kernel (not inc/includes.php)', str_contains($sc, '(new \\Glpi\\Kernel\\Kernel())->boot()') && !str_contains($sc, 'inc/includes.php'));
 
 $checks = (string) file_get_contents(MIST_ROOT . '/src/SelfCheck.php');
-foreach (['schema/tables', 'rights/registered', 'rights/super-admin-full', 'cron/device-sync', 'autoupdate/row', 'config/token-secured', 'suite/lib-shas', 'itemtypes/loadable', 'itemtypes/capabilities', 'lookup/smoke', 'mist/connection'] as $name) {
+foreach (['schema/tables', 'rights/registered', 'rights/super-admin-full', 'cron/device-sync', 'autoupdate/row', 'connections/secured', 'connections/orphans', 'connections/scope', 'suite/lib-shas', 'itemtypes/loadable', 'itemtypes/capabilities', 'lookup/smoke', 'mist/connection'] as $name) {
     check("selfcheck has {$name}", str_contains($checks, "'{$name}'"));
 }
 
-check('selfcheck asserts token decryptable', str_contains($checks, 'Config::token() !== \'\''));
+check('selfcheck asserts every active token decrypts', str_contains($checks, 'Connection::token($row) !== \'\''));
+check('selfcheck asserts the token column is a registered secured field', str_contains($checks, "'glpi_plugin_mist_connections.api_token'") && str_contains($checks, '->getFields()'));
 
 done();

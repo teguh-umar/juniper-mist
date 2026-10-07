@@ -5436,6 +5436,23 @@ the data never exercised (hub §4).
 - [ ] Serial on two GLPI assets -> review — or "case untested in production".
 ```
 
+> **Note (2026-10-07, Plan 1b R7 — per-entity rework).** The runbook text above predates the
+> per-connection model (`docs/superpowers/plans/2026-10-07-mist-plan1b-entity-rework.md`). When
+> writing `docs/runbook-v0.1.0.md`, the runbook must:
+> - (a) start with **"create the first connection (owner entity = the entity chosen in spec §13
+>   item 8) and run Test connection"** in Setup > Juniper Mist (connection list → the
+>   connection's own page, `front/connection.form.php`), before the selfcheck-driven dry run;
+>   "token", "site map" and "Last sync result" steps above then refer to that connection's page;
+> - (b) include spec §14 runbook step 8, the **two-entity check, on screen**: log in as a user of
+>   subsidiary A (not Super-Admin, no access to B); the Devices list shows only A's devices;
+>   opening B's device form URL is refused; an action posted with a B device id is refused;
+>   export contains only A; devices of unmapped sites are not visible (unless A owns the
+>   connection);
+> - (c) record that selfcheck `mist/connection` stays **expected-fail until VM egress to the Mist
+>   host is open** (spec §13 item 1); the other checks (including `connections/secured`,
+>   `connections/orphans`, `connections/scope`, and `suite/lib-shas` with Menu r2
+>   `34F40CBB…CCF88`) must pass.
+
 - [ ] **Step 5: Run everything, commit, tag**
 
 ```powershell

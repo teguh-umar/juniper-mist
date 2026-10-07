@@ -2020,6 +2020,10 @@ Subject `feat: Setup per connection - list, form, site map in scope (D25, D26)`;
 - Replace byte-for-byte: `lib/pgnsuite/ConfigTab.php`, `lib/pgnsuite/AssetTab.php`
 - Modify: `src/Menu.php`, `setup.php`, `.gitattributes`, `front/device.php`, `front/device.form.php`, `front/config.php`, `front/connection.form.php`, `tests/lib_sha_test.php`, `tests/wiring_test.php`, `tests/device_test.php`, `src/SelfCheck.php` (SHA map only)
 
+> **Correction (2026-10-07, controller ruling):** the canonical Menu moved to **r2**, SHA-256
+> `34F40CBBFE14842972BB8806F6F0E9C8810D914FD57D2D1DD286033255CCCF88`, before R6 ran. R6 shipped
+> Menu r2 (commit 9ad2ae1). Read every "Menu r1 / `FC0B9621…CBFE`" below as Menu r2 / `34F40CBB…CCF88`.
+
 **Interfaces:**
 - Consumes: canonical copies in `…/Documents/PGN GLPI Suite/shared/pgnsuite/` (Menu r1 `FC0B9621…CBFE`, ConfigTab r4 `F94A80C1…80FA`, AssetTab r2 `F8629CCA…2466`).
 - Produces: `GlpiPlugin\Mist\Menu::entry(): ?array` (provider for `Pgnsuite\Menu::HOOK`).

@@ -41,6 +41,7 @@ function plugin_mist_install()
     if (!$DB->tableExists($table)) {
         $DB->doQuery("CREATE TABLE `$table` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `device_key` VARCHAR(64) NOT NULL DEFAULT '',
             `mac` VARCHAR(17) NOT NULL DEFAULT '',
             `serial` VARCHAR(255) NOT NULL DEFAULT '',
@@ -78,9 +79,12 @@ function plugin_mist_install()
             KEY `serial` (`serial`),
             KEY `item` (`itemtype`, `items_id`),
             KEY `match_state` (`match_state`),
+            KEY `entities_id` (`entities_id`),
             KEY `site_key` (`site_key`)
         ) ENGINE=InnoDB DEFAULT CHARSET=$charset COLLATE=$collation");
     }
+
+    plugin_mist_upgrade_schema();
 
     Config::setDefaults();
 
@@ -134,4 +138,18 @@ function plugin_mist_install()
     ]);
 
     return true;
+}
+
+/**
+ * Adds columns introduced after a table was first created. Idempotent. Only a development
+ * instance can have the older shape: 0.1.0 was never released.
+ */
+function plugin_mist_upgrade_schema(): void
+{
+    global $DB;
+
+    $devices = 'glpi_plugin_mist_devices';
+    if ($DB->tableExists($devices) && !$DB->fieldExists($devices, 'entities_id')) {
+        $DB->doQuery("ALTER TABLE `$devices` ADD `entities_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `id`, ADD KEY `entities_id` (`entities_id`)");
+    }
 }

@@ -16,8 +16,8 @@ if (isset($_POST['pin'])) {
 }
 if (isset($_POST['unpin'])) {
     Session::checkRight(RightDefinition::CONFIG, UPDATE);
-    $device->unpin($id);
-    Session::addMessageAfterRedirect(__s('Manual pin removed; the next sync resolves the device again.', 'mist'));
+    $error = $device->unpin($id);
+    Session::addMessageAfterRedirect($error === null ? __s('Manual pin removed; the next sync resolves the device again.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
     Html::back();
 }
 if (isset($_POST['apply_mist'])) {
@@ -28,8 +28,8 @@ if (isset($_POST['apply_mist'])) {
 }
 if (isset($_POST['retry'])) {
     Session::checkRight(RightDefinition::CONFIG, UPDATE);
-    $device->retry($id);
-    Session::addMessageAfterRedirect(__s('Sync scheduled; it runs within a minute.', 'mist'));
+    $error = $device->retry($id);
+    Session::addMessageAfterRedirect($error === null ? __s('Sync scheduled; it runs within a minute.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
     Html::back();
 }
 

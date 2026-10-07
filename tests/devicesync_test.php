@@ -2,7 +2,7 @@
 
 require __DIR__ . '/bootstrap.php';
 load_src(
-    'State', 'Assets/FieldCatalog', 'Assets/ItemtypeMap',
+    'State', 'EntityScope', 'Assets/FieldCatalog', 'Assets/ItemtypeMap',
     'Mist/ClientException', 'Mist/MistSource', 'Mist/Parsers',
     'Matching/AssetLookup', 'Matching/Resolver',
     'Assets/AssetPlanner', 'Assets/AssetGateway', 'Assets/AssetWriteException',
@@ -102,7 +102,9 @@ function make(Src $s, Sites $si, Devs $d, Lk $l, Gw $g, array $enabled = FieldCa
     return new DeviceSync($s, $si, $d, new Resolver($l, MIST), $g,
         static fn (string $type) => ['ap' => W, 'switch' => NE, 'gateway' => ''][$type] ?? '',
         static fn (string $itemtype) => FieldCatalog::KEYS,
-        $enabled);
+        $enabled,
+        1,                 // connection entity
+        [1, 2, 3, 4, 5]);  // connection scope
 }
 
 // --- partial pull changes nothing (Review Focus 3)
@@ -207,4 +209,24 @@ $g->throwCurrent = [60];
 $c = make($s, $si, $d, $l, $g)->run('2026-10-03 10:00:00');
 check('RuntimeException -> that device pending, link kept', $d->rows['id-6']['match_state'] === State::PENDING && $d->rows['id-6']['items_id'] === 60 && str_contains($d->rows['id-6']['last_error'], 'boom'));
 check('next device still created and missing still marked', $d->rows['id-8']['match_state'] === State::LINKED && $d->missingCalls === [['id-6', 'id-8']]);
+// --- entity stamping (D27) and scope (D26)
+$s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
+$s->inv = [inv('1', 'switch', 's1', 'S1'), inv('2', 'ap', 's2', 'A2')];
+make($s, $si, $d, $l, $g)->run('2026-10-07 10:00:00');
+check('row on a mapped site takes the site entity', $d->rows['id-1']['entities_id'] === 3);
+check('row on an unmapped site takes the connection entity, not root', $d->rows['id-2']['entities_id'] === 1);
+
+$s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
+$si->map['s1'] = ['entities_id' => 9, 'locations_id' => 8, 'is_missing' => false];   // drifted outside the scope
+$s->inv = [inv('1', 'switch', 's1', 'S1')];
+$c = make($s, $si, $d, $l, $g)->run('2026-10-07 10:00:00');
+check('a site mapped outside the connection scope is treated as unmapped: nothing written', $g->calls === [] && $d->rows['id-1']['match_state'] === State::SITE_UNMAPPED && $c['site_unmapped'] === 1);
+check('and the row falls back to the connection entity', $d->rows['id-1']['entities_id'] === 1);
+
+$s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
+$s->inv = [inv('1', 'switch', 's1', 'S1')];
+$l->serial['S1'] = [['itemtype' => NE, 'items_id' => 55, 'is_dynamic' => false, 'autoupdatesystems_id' => 0, 'entities_id' => 9]];
+$c = make($s, $si, $d, $l, $g)->run('2026-10-07 10:00:00');
+check('serial hit on an asset of another company -> review/other_entity, no create, no update', $d->rows['id-1']['review_reason'] === State::R_OTHER_ENTITY && $g->calls === [] && $c['review'] === 1);
+
 done();

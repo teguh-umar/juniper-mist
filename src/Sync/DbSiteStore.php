@@ -2,9 +2,14 @@
 
 namespace GlpiPlugin\Mist\Sync;
 
+/** Sites of ONE connection. Every query carries the connection id (D24). */
 final class DbSiteStore implements SiteStore
 {
     public const TABLE = 'glpi_plugin_mist_sites';
+
+    public function __construct(private int $connection_id)
+    {
+    }
 
     public function upsert(array $sites, string $now): void
     {
@@ -13,14 +18,15 @@ final class DbSiteStore implements SiteStore
         foreach ($sites as $s) {
             // Mapping columns are never touched here: they belong to Setup.
             $DB->updateOrInsert(self::TABLE, [
-                'site_key'   => $s['site_key'],
-                'name'       => $s['name'],
-                'address'    => $s['address'],
-                'timezone'   => $s['timezone'],
-                'is_missing' => 0,
-                'last_seen'  => $now,
-                'date_mod'   => $now,
-            ], ['site_key' => $s['site_key']]);
+                'plugin_mist_connections_id' => $this->connection_id,
+                'site_key'                   => $s['site_key'],
+                'name'                       => $s['name'],
+                'address'                    => $s['address'],
+                'timezone'                   => $s['timezone'],
+                'is_missing'                 => 0,
+                'last_seen'                  => $now,
+                'date_mod'                   => $now,
+            ], ['plugin_mist_connections_id' => $this->connection_id, 'site_key' => $s['site_key']]);
         }
     }
 
@@ -28,7 +34,7 @@ final class DbSiteStore implements SiteStore
     {
         global $DB;
 
-        $where = ['is_missing' => 0];
+        $where = ['plugin_mist_connections_id' => $this->connection_id, 'is_missing' => 0];
         if ($seen !== []) {
             $where['NOT'] = ['site_key' => $seen];
         }
@@ -40,7 +46,7 @@ final class DbSiteStore implements SiteStore
         global $DB;
 
         $out = [];
-        foreach ($DB->request(['FROM' => self::TABLE]) as $row) {
+        foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id]]) as $row) {
             $out[(string) $row['site_key']] = [
                 'entities_id'  => (int) $row['entities_id'],
                 'locations_id' => (int) $row['locations_id'],
@@ -55,7 +61,7 @@ final class DbSiteStore implements SiteStore
     {
         global $DB;
 
-        return iterator_to_array($DB->request(['FROM' => self::TABLE, 'ORDER' => 'name']), false);
+        return iterator_to_array($DB->request(['FROM' => self::TABLE, 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id], 'ORDER' => 'name']), false);
     }
 
     /** @param array<string, array{entities_id: int, locations_id: int}> $map */
@@ -64,7 +70,7 @@ final class DbSiteStore implements SiteStore
         global $DB;
 
         foreach ($map as $site_key => $m) {
-            $DB->update(self::TABLE, ['entities_id' => $m['entities_id'], 'locations_id' => $m['locations_id']], ['site_key' => $site_key]);
+            $DB->update(self::TABLE, ['entities_id' => $m['entities_id'], 'locations_id' => $m['locations_id']], ['plugin_mist_connections_id' => $this->connection_id, 'site_key' => $site_key]);
         }
     }
 }

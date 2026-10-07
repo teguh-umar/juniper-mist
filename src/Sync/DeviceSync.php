@@ -4,6 +4,7 @@ namespace GlpiPlugin\Mist\Sync;
 
 use GlpiPlugin\Mist\Assets\AssetGateway;
 use GlpiPlugin\Mist\Assets\AssetPlanner;
+use GlpiPlugin\Mist\EntityScope;
 use GlpiPlugin\Mist\Matching\Resolver;
 use GlpiPlugin\Mist\Mist\MistSource;
 use GlpiPlugin\Mist\Mist\Parsers;
@@ -21,7 +22,10 @@ final class DeviceSync
     /** @var list<string> */
     private array $errors = [];
 
-    /** @param list<string> $enabled */
+    /**
+     * @param list<string> $enabled
+     * @param list<int>    $scope
+     */
     public function __construct(
         private MistSource $source,
         private SiteStore $sites,
@@ -31,6 +35,9 @@ final class DeviceSync
         callable $itemtype_for,
         callable $supported_for,
         private array $enabled,
+        private int $connection_entity,
+        /** @var list<int> connection entity + descendants */
+        private array $scope,
     ) {
         $this->itemtype_for  = $itemtype_for;
         $this->supported_for = $supported_for;
@@ -90,15 +97,18 @@ final class DeviceSync
             'adoption_diff' => (array) ($row['adoption_diff'] ?? []),
         ];
         $site       = $map[$dev['site_key']] ?? null;
-        $mapped     = $site !== null && $site['entities_id'] > 0 && !$site['is_missing'];
+        // A mapping that drifted outside the connection's entities (owner entity changed) counts as unmapped.
+        $mapped     = $site !== null && $site['entities_id'] > 0 && !$site['is_missing'] && EntityScope::inScope((int) $site['entities_id'], $this->scope);
         $locations  = $mapped ? (int) $site['locations_id'] : 0;
+        $row_entity = EntityScope::stamp((int) ($site['entities_id'] ?? 0), $mapped, $this->connection_entity);
         $target     = ($this->itemtype_for)((string) $dev['device_type']);
-        $decision   = $this->resolver->decide($dev + $link, $mapped, $target);
+        $decision   = $this->resolver->decide($dev + $link, $mapped, $target, $this->scope);
 
         $signals = [];
 
 
         $out = $dev + [
+            'entities_id'      => $row_entity,
             'itemtype'         => $decision['itemtype'],
             'items_id'         => $decision['items_id'],
             'match_state'      => $decision['state'],

@@ -10,6 +10,7 @@ use GlpiPlugin\Mist\Assets\FieldCatalog;
 use GlpiPlugin\Mist\Assets\GlpiAssetGateway;
 use GlpiPlugin\Mist\Assets\ItemtypeMap;
 use GlpiPlugin\Mist\Matching\DbAssetLookup;
+use GlpiPlugin\Mist\Sync\DbConnectionStore;
 use Html;
 use Session;
 
@@ -212,7 +213,7 @@ class Device extends CommonDBTM
             $o(4, 'model', __('Model'), 'string'),
             $o(5, 'serial', __('Serial number'), 'string'),
             $o(6, 'mac', __('MAC'), 'string'),
-            $o(7, 'site_key', __('Mist site', 'mist'), 'specific', ['nosearch' => true]),
+            $o(7, 'site_key', __('Mist site', 'mist'), 'specific', ['additionalfields' => ['plugin_mist_connections_id'], 'nosearch' => true]),
             $o(8, 'status', __('Status'), 'string'),
             $o(9, 'firmware', __('Firmware', 'mist'), 'string'),
             $o(10, 'ip_address', __('IP address'), 'string'),
@@ -241,7 +242,7 @@ class Device extends CommonDBTM
             'match_state'   => htmlescape(State::stateLabels()[$v] ?? $v),
             'review_reason' => htmlescape(State::reasonLabels()[$v] ?? $v),
             'items_id'      => self::assetLink((string) ($values['itemtype'] ?? ''), (int) $v),
-            'site_key'      => htmlescape(self::siteName($v)),
+            'site_key'      => htmlescape(self::siteName($v, (int) ($values['plugin_mist_connections_id'] ?? 0))),
             'signals'       => in_array($v, ['', '[]', '{}'], true) ? '' : __s('Yes'),
             default         => parent::getSpecificValueToDisplay($field, $values, $options),
         };
@@ -266,14 +267,14 @@ class Device extends CommonDBTM
         return parent::getSpecificValueToSelect($field, $name, $values, $options);
     }
 
-    private static function siteName(string $site_key): string
+    private static function siteName(string $site_key, int $connection_id): string
     {
         global $DB;
 
         if ($site_key === '') {
             return '';
         }
-        $row = $DB->request(['SELECT' => ['name'], 'FROM' => 'glpi_plugin_mist_sites', 'WHERE' => ['site_key' => $site_key], 'LIMIT' => 1])->current();
+        $row = $DB->request(['SELECT' => ['name'], 'FROM' => 'glpi_plugin_mist_sites', 'WHERE' => ['plugin_mist_connections_id' => $connection_id, 'site_key' => $site_key], 'LIMIT' => 1])->current();
         return $row !== null ? (string) $row['name'] : $site_key;
     }
 
@@ -299,14 +300,17 @@ class Device extends CommonDBTM
             return false;
         }
         $f = $this->fields;
-        $portal = 'https://' . str_replace('api.', 'manage.', Config::get('mist_host')) . '/admin/?org_id=' . rawurlencode(Config::get('org_key'));
+        $conn   = (new DbConnectionStore())->find((int) $f['plugin_mist_connections_id']);
+        $portal = $conn === null ? '' : 'https://' . str_replace('api.', 'manage.', (string) $conn['mist_host']) . '/admin/?org_id=' . rawurlencode((string) ($conn['org_key'] ?? ''));
         $rows = [
             __('Name')                         => htmlescape($f['name']),
+            __('Connection', 'mist')           => htmlescape((string) ($conn['name'] ?? '')),
+            __('Entity')                       => htmlescape(Dropdown::getDropdownName('glpi_entities', (int) $f['entities_id'])),
             __('Type')                         => htmlescape(ItemtypeMap::TYPE_NAMES[$f['device_type']] ?? $f['device_type']),
             __('Model')                        => htmlescape($f['model']),
             __('Serial number')                => htmlescape($f['serial']),
             __('MAC')                          => htmlescape($f['mac']),
-            __('Mist site', 'mist')            => htmlescape(self::siteName((string) $f['site_key'])),
+            __('Mist site', 'mist')            => htmlescape(self::siteName((string) $f['site_key'], (int) $f['plugin_mist_connections_id'])),
             __('Status')                       => htmlescape($f['status']),
             __('IP address')                   => htmlescape($f['ip_address']),
             __('Firmware', 'mist')             => htmlescape($f['firmware']),
@@ -321,7 +325,9 @@ class Device extends CommonDBTM
             __('Last error', 'mist')           => htmlescape((string) $f['last_error']),
         ];
         echo "<div class='card'><div class='card-body'>";
-        echo "<a class='btn btn-sm btn-outline-secondary mb-2' target='_blank' rel='noopener' href='" . htmlescape($portal) . "'><i class='ti ti-external-link me-1'></i>" . __s('Open the Mist portal', 'mist') . '</a>';
+        if ($portal !== '') {
+            echo "<a class='btn btn-sm btn-outline-secondary mb-2' target='_blank' rel='noopener' href='" . htmlescape($portal) . "'><i class='ti ti-external-link me-1'></i>" . __s('Open the Mist portal', 'mist') . '</a>';
+        }
         echo "<table class='table table-sm'>";
         foreach ($rows as $label => $value) {
             echo '<tr><th class="w-25">' . htmlescape($label) . '</th><td>' . $value . '</td></tr>';

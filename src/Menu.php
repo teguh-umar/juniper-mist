@@ -29,6 +29,13 @@ class Menu
                     'links'          => ['search' => Device::getSearchURL(false)],
                     'lists_itemtype' => Device::class,
                 ],
+                'connection' => [
+                    'title'          => Connection::getTypeName(2),
+                    'page'           => Connection::getSearchURL(false),
+                    'icon'           => Connection::getIcon(),
+                    'links'          => ['search' => Connection::getSearchURL(false)],
+                    'lists_itemtype' => Connection::class,
+                ],
             ],
         ];
     }

@@ -17,10 +17,17 @@ check('entry order 70 (suite order)', str_contains($menu, "'order'   => 70"));
 check('entry keeps the option key device', str_contains($menu, "'device'"));
 check('old sector getMenuContent removed', !str_contains($menu, 'function getMenuContent'));
 
-foreach (['front/device.php' => "'mist', 'device'", 'front/device.form.php' => "\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'device'", 'front/config.php' => "'mist', 'device'", 'front/connection.form.php' => "\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'device'"] as $file => $needle) {
+foreach (['front/device.php' => "'mist', 'device'", 'front/device.form.php' => "\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'device'", 'front/config.php' => "'mist', 'device'", 'front/connection.form.php' => "\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'connection'", 'front/connection.php' => "'mist', 'connection'"] as $file => $needle) {
     $src = (string) file_get_contents(MIST_ROOT . '/' . $file);
     check("{$file} uses the shared sector", str_contains($src, '\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR') && str_contains($src, $needle));
 }
 check('Devices page shows the sub-nav', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.php'), "Menu::renderSubNav('mist', 'device')"));
+
+check('entry keeps the option key connection', str_contains($menu, "'connection'"));
+check('Connections page shows the sub-nav', str_contains((string) file_get_contents(MIST_ROOT . '/front/connection.php'), "Menu::renderSubNav('mist', 'connection')"));
+check('front/connection.php checks CONFIG READ (matches Connection::canView())', str_contains((string) file_get_contents(MIST_ROOT . '/front/connection.php'), 'Session::checkRight(RightDefinition::CONFIG, READ)'));
+check('front/connection.php lists via Search::show', str_contains((string) file_get_contents(MIST_ROOT . '/front/connection.php'), 'Search::show(Connection::class)'));
+check('Connection has rawSearchOptions', str_contains((string) file_get_contents(MIST_ROOT . '/src/Connection.php'), 'public function rawSearchOptions()'));
+check('Connection search options include an entity column', str_contains((string) file_get_contents(MIST_ROOT . '/src/Connection.php'), "'table' => 'glpi_entities'"));
 
 done();

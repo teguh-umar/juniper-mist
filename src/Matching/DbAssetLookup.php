@@ -135,13 +135,14 @@ final class DbAssetLookup implements AssetLookup
             'items_id'             => $items_id,
             'is_dynamic'           => !empty($item->fields['is_dynamic']),
             'autoupdatesystems_id' => (int) ($item->fields['autoupdatesystems_id'] ?? 0),
+            'entities_id'          => (int) ($item->fields['entities_id'] ?? 0),
         ];
     }
 
     /**
      * Pure. Same asset reached twice (e.g. two ports with one MAC) counts once.
      *
-     * @param list<array{itemtype: string, items_id: int, is_dynamic: bool, autoupdatesystems_id: int}> $owners
+     * @param list<array{itemtype: string, items_id: int, is_dynamic: bool, autoupdatesystems_id: int, entities_id: int}> $owners
      */
     public static function distinctOwners(array $owners): array
     {

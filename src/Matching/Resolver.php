@@ -2,6 +2,7 @@
 
 namespace GlpiPlugin\Mist\Matching;
 
+use GlpiPlugin\Mist\EntityScope;
 use GlpiPlugin\Mist\State;
 
 /** Spec §6.3 rules 1-8, first match wins. Pure apart from the injected lookup. */
@@ -13,9 +14,10 @@ final class Resolver
 
     /**
      * @param array<string, mixed> $device
+     * @param list<int>|null $scope connection entity + descendants; null = no scope check
      * @return array{action: string, state: string, reason: string, source: string, itemtype: string, items_id: int, adopt: bool, unpin: bool}
      */
-    public function decide(array $device, bool $site_mapped, string $target_itemtype): array
+    public function decide(array $device, bool $site_mapped, string $target_itemtype, ?array $scope = null): array
     {
         $itemtype = (string) ($device['itemtype'] ?? '');
         $items_id = (int) ($device['items_id'] ?? 0);
@@ -47,11 +49,15 @@ final class Resolver
             $state = $this->lookup->linkState($itemtype, $items_id);
             if ($state === 'live') {
                 $owner = $this->lookup->owner($itemtype, $items_id) ?? ['itemtype' => $itemtype, 'items_id' => $items_id, 'is_dynamic' => true, 'autoupdatesystems_id' => $this->mist_aus_id];
+                if (self::outOfScope($owner, $scope)) {
+                    // The asset left the connection's entities: keep the link, write nothing (spec §6.3).
+                    return self::d('none', State::REVIEW, State::R_OTHER_ENTITY, $source, $itemtype, $items_id);
+                }
                 if ($this->isOtherSource($owner)) {
                     // Another inventory source took the asset: keep our stored link so we never re-create.
                     return self::d('none', State::REVIEW, State::R_OTHER_SOURCE, $source, $itemtype, $items_id);
                 }
-                return $this->linkTo($owner, $source !== '' ? $source : State::S_CREATED);
+                return $this->linkTo($owner, $source !== '' ? $source : State::S_CREATED, null);
             }
             if ($state === 'trashed') {
                 return self::d('none', State::TRASHED, '', $source, $itemtype, $items_id);
@@ -66,7 +72,7 @@ final class Resolver
         if ($serial !== '') {
             $hits = $this->lookup->bySerial($serial);
             if (count($hits) === 1) {
-                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_SERIAL);
+                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_SERIAL, $scope);
             }
             if (count($hits) > 1) {
                 return ['unpin' => $unpin] + self::d('none', State::REVIEW, State::R_SERIAL_MULTI, '', '', 0);
@@ -77,7 +83,7 @@ final class Resolver
         if ($mac !== '') {
             $hits = $this->lookup->byMac($mac);
             if (count($hits) === 1) {
-                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_MAC);
+                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_MAC, $scope);
             }
             if (count($hits) > 1) {
                 return ['unpin' => $unpin] + self::d('none', State::REVIEW, State::R_MAC_MULTI, '', '', 0);
@@ -91,13 +97,22 @@ final class Resolver
         return ['unpin' => $unpin] + self::d('create', State::LINKED, '', State::S_CREATED, $target_itemtype, 0);
     }
 
-    /** @param array{itemtype: string, items_id: int, is_dynamic: bool, autoupdatesystems_id: int} $owner */
-    private function linkTo(array $owner, string $source): array
+    /** @param array{itemtype: string, items_id: int, is_dynamic: bool, autoupdatesystems_id: int, entities_id?: int} $owner @param list<int>|null $scope */
+    private function linkTo(array $owner, string $source, ?array $scope): array
     {
+        if (self::outOfScope($owner, $scope)) {
+            return self::d('none', State::REVIEW, State::R_OTHER_ENTITY, '', '', 0);
+        }
         if ($this->isOtherSource($owner)) {
             return self::d('none', State::REVIEW, State::R_OTHER_SOURCE, '', '', 0);
         }
         return self::d('update', State::LINKED, '', $source, $owner['itemtype'], $owner['items_id'], !$this->isOurs($owner));
+    }
+
+    /** An owner without an entity (legacy fallback) is never flagged. @param list<int>|null $scope */
+    private static function outOfScope(array $owner, ?array $scope): bool
+    {
+        return $scope !== null && isset($owner['entities_id']) && !EntityScope::inScope((int) $owner['entities_id'], $scope);
     }
 
     private function isOurs(array $owner): bool

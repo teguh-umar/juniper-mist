@@ -13,5 +13,6 @@ check('owner order kept', $d[0]['items_id'] === 1 && $d[1]['items_id'] === 2);
 $src = (string) file_get_contents(MIST_ROOT . '/src/Matching/DbAssetLookup.php');
 check('custom asset queries add getSystemSQLCriteria', str_contains($src, 'getSystemSQLCriteria()'));
 check('lookups are never entity-scoped (cron, hub §4)', !str_contains($src, 'getEntitiesRestrictCriteria'));
+check('owner() reports the asset entity', str_contains($src, "'entities_id'          => (int) (\$item->fields['entities_id'] ?? 0)"));
 
 done();

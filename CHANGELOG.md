@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.1
+
+- Devices page: "Move to a different asset type". For a device already linked to the wrong GLPI
+  asset type (for example an Access Point that was created as Network Devices before the
+  category map was corrected), create a new asset of the right type with the device's known
+  Mist fields, and relink the device to it. The previous asset is kept by default - delete or
+  trash it yourself any time if you no longer need it - or tick "Also trash the old asset" to
+  have the plugin trash it (GLPI's own reversible trash, never a permanent purge) right after
+  the move succeeds.
+- Devices page: a new "GLPI asset type" column and filter, to find devices linked to the wrong
+  asset type after a category map correction (for example filter Type = Access Point and GLPI
+  asset type = Network Devices).
+- Setup, connection page: a "Needs cleanup" list - any device moved to a new asset type whose
+  old asset is still around (not trashed) is listed here, with a link to that old asset, so none
+  get forgotten. The list updates itself: once the old asset is trashed, by any means, the
+  device drops off the list automatically.
+- Schema change: two new columns on the device tracking table, added automatically by the
+  normal plugin upgrade.
+
 ## 0.2.0
 
 - Devices page: a dedicated "Mist connections" list page, and the connection form's breadcrumb

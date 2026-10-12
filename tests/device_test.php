@@ -44,7 +44,7 @@ check('entity search option present (core restricts the list, rule 16)', str_con
 check('form reads its connection through Connection with a rights check (rules 5, 17)', str_contains($src, 'new Connection()') && str_contains($src, '->can($cid, READ)'));
 check('form no longer reads the connection row unrestricted', !str_contains($src, 'DbConnectionStore())->find('));
 check('moveToType method exists', str_contains($src, 'public function moveToType('));
-check('moveToType checks the row before anything else', (bool) preg_match('/function moveToType\(int \$id, string \$itemtype\): \?string\s*\{\s*if \(!\$this->can\(\$id, UPDATE\)\)/', $src));
+check('moveToType checks the row before anything else', (bool) preg_match('/function moveToType\(int \$id, string \$itemtype, bool \$trash_old = false\): \?string\s*\{\s*if \(!\$this->can\(\$id, UPDATE\)\)/', $src));
 check('moveToType refuses moving to the same itemtype', str_contains($src, "\$itemtype === (string) \$f['itemtype']"));
 check('moveToType excludes the devices own current link from the duplicate-serial/MAC check', str_contains($src, "\$o['itemtype'] . '#' . \$o['items_id'] !== \$exclude"));
 check('moveToType guards bySerial inside the empty-serial check', (bool) preg_match('/function moveToType.*?if \(\$serial !== \'\'\) \{[^}]*bySerial/s', $src));
@@ -53,7 +53,24 @@ check('moveToType checks the relink write result (no orphan on failure)', str_co
 check('moveToType checks the site entity is accessible before matching', str_contains($src, "Session::haveAccessToEntity((int) \$site['entities_id'])"));
 check('moveToType requires the site to be mapped', str_contains($src, 'map it in Setup first'));
 check('moveToType locks the row as manual, like pin', (bool) preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv) && str_contains($mv[0], 'State::S_MANUAL'));
-check('moveToType never deletes, purges or trashes anything (guardrail: a human decides)', !preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv) ? false : !preg_match('/->\s*(delete|deleteFromDB|purge|trash|trashBin|restore|dropTable)\s*\(|::\s*delete/', $mv[0]));
+check('moveToType has a trash_old parameter defaulting to false (old behaviour unchanged by default)', (bool) preg_match('/function moveToType\(int \$id, string \$itemtype, bool \$trash_old = false\): \?string/', $src));
+check('every ->delete( call in moveToType is inside the if ($trash_old) block, none outside it', (function () use ($src) {
+    if (!preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $body)) {
+        return false;
+    }
+    $total = preg_match_all('/->delete\(/', $body[0]);
+    if (!preg_match('/if \(\$trash_old\) \{(.*?)\}/s', $body[0], $block)) {
+        return $total === 0;
+    }
+    return $total === preg_match_all('/->delete\(/', $block[1]);
+})());
+check('moveToType never calls purge/deleteFromDB/trash/trashBin/restore/dropTable directly - only the one gated ->delete(', !preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv4) ? false : !preg_match('/->\s*(purge|deleteFromDB|trash|trashBin|restore|dropTable)\s*\(|::\s*delete/', $mv4[0]));
+check('moveToType never purges (force delete) the old asset - every ->delete( call in the method is the exact one-argument trash form', !preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv3) ? false : preg_match_all('/->delete\(/', $mv3[0]) === preg_match_all('/->delete\(\[\'id\'\s*=>\s*\(int\)\s*\$f\[\'items_id\'\]\]\);/', $mv3[0]));
+check('moveToType checks maybeDeleted() before ever calling delete() (an itemtype without trash support must never be force-purged)', (bool) preg_match('/\$old->maybeDeleted\(\)\s*&&\s*\$old->can\(/', $src));
+check('front/device.form.php reads the trash_old checkbox and passes it through', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "\$trash_old = !empty(\$_POST['move_trash_old']);"));
+check('front/device.form.php actually passes trash_old to moveToType (not just reads it)', (bool) preg_match('/moveToType\(\$id,\s*\(string\)\s*\(\$_POST\[\'move_itemtype\'\]\s*\?\?\s*\'\'\),\s*\$trash_old\)/', (string) file_get_contents(MIST_ROOT . '/front/device.form.php')));
+check('the trashed-branch message is honest about it being conditional on rights', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'is trashed if you have the right to delete it'));
+check('the trash-old checkbox has no checked attribute (unchecked by default)', (bool) preg_match('/<input[^>]*name=[\'"]move_trash_old[\'"][^>]*>/', $src, $chk) && !str_contains($chk[0], 'checked'));
 check('front/device.form.php wires move_type', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "isset(\$_POST['move_type'])"));
 check('search option 21 filters/displays the GLPI asset type', str_contains($src, "\$o(21, 'itemtype', __('GLPI asset type', 'mist'), 'specific'"));
 check('itemtype column resolves to a readable type name', str_contains($src, "'itemtype'      => htmlescape(\$v !== '' && class_exists(\$v) ? \$v::getTypeName(1) : \$v),"));

@@ -186,10 +186,11 @@ class Device extends CommonDBTM
     /**
      * Move this device to a different GLPI asset type: create a NEW asset there (writing its
      * known Mist fields through the normal create path) and relink the device to it. The asset
-     * the device used to point at is never touched - not trashed, not purged, not modified
-     * (hub §4 guardrail 7: deleting, trashing or restoring an asset is always a human decision).
+     * the device used to point at is never touched unless $trash_old is true: then, once the
+     * relink has succeeded, it is soft-deleted (GLPI's reversible trash, never a purge) when the
+     * acting user may delete it. Trashing is opt-in per move (hub §4 guardrail 7).
      */
-    public function moveToType(int $id, string $itemtype): ?string
+    public function moveToType(int $id, string $itemtype, bool $trash_old = false): ?string
     {
         if (!$this->can($id, UPDATE)) {
             return __('You cannot change this device', 'mist');
@@ -256,6 +257,13 @@ class Device extends CommonDBTM
         ]);
         if (!$linked) {
             return sprintf(__('Created %s #%d but could not relink this device to it - link it manually with Pin', 'mist'), $itemtype, $new_id);
+        }
+
+        if ($trash_old) {
+            $old = getItemForItemtype((string) $f['itemtype']);
+            if ($old instanceof CommonDBTM && $old->maybeDeleted() && $old->can((int) $f['items_id'], DELETE)) {
+                $old->delete(['id' => (int) $f['items_id']]);
+            }
         }
         return null;
     }
@@ -460,8 +468,9 @@ class Device extends CommonDBTM
                 echo "<form method='post' action='" . htmlescape(self::getFormURL()) . "' class='d-flex flex-wrap align-items-center gap-2 mt-2'>";
                 echo Html::hidden('id', ['value' => (int) $ID]);
                 Dropdown::showFromArray('move_itemtype', array_combine($move_types, array_map(static fn (string $t): string => $t::getTypeName(1), $move_types)), ['display' => true]);
+                echo '<div class="form-check"><input class="form-check-input" type="checkbox" name="move_trash_old" value="1" id="mist-move-trash-old"><label class="form-check-label" for="mist-move-trash-old">' . __s("Also trash the old asset (recoverable from GLPI's trash)", 'mist') . '</label></div>';
                 echo Html::submit(__('Move to a different asset type', 'mist'), ['name' => 'move_type', 'class' => 'btn btn-outline-warning']);
-                echo '<span class="form-hint w-100">' . __s('Creates a new asset of the chosen type and relinks this device to it. The old asset is kept untouched - delete or trash it yourself if you no longer need it.', 'mist') . '</span>';
+                echo '<span class="form-hint w-100">' . __s('Creates a new asset of the chosen type and relinks this device to it. The old asset is kept untouched unless you tick the box above - you can also delete or trash it yourself any time.', 'mist') . '</span>';
                 Html::closeForm();
             }
         }

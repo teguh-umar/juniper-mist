@@ -6,10 +6,12 @@ use CommonDBTM;
 use Dropdown;
 use Entity;
 use GlpiPlugin\Mist\Assets\AssetPlanner;
+use GlpiPlugin\Mist\Assets\Capabilities;
 use GlpiPlugin\Mist\Assets\FieldCatalog;
 use GlpiPlugin\Mist\Assets\GlpiAssetGateway;
 use GlpiPlugin\Mist\Assets\ItemtypeMap;
 use GlpiPlugin\Mist\Matching\DbAssetLookup;
+use GlpiPlugin\Mist\Sync\DbSiteStore;
 use Html;
 use Session;
 
@@ -178,6 +180,83 @@ class Device extends CommonDBTM
         }
         $this->update(['id' => $id, 'match_state' => State::PENDING, 'last_error' => '']);
         Cron::scheduleNow();
+        return null;
+    }
+
+    /**
+     * Move this device to a different GLPI asset type: create a NEW asset there (writing its
+     * known Mist fields through the normal create path) and relink the device to it. The asset
+     * the device used to point at is never touched - not trashed, not purged, not modified
+     * (hub §4 guardrail 7: deleting, trashing or restoring an asset is always a human decision).
+     */
+    public function moveToType(int $id, string $itemtype): ?string
+    {
+        if (!$this->can($id, UPDATE)) {
+            return __('You cannot change this device', 'mist');
+        }
+        $f = $this->fields;
+        if ((int) $f['items_id'] <= 0) {
+            return __('This device is not linked to an asset yet', 'mist');
+        }
+        if ($itemtype === (string) $f['itemtype'] || !in_array($itemtype, self::mappedItemtypes(), true)) {
+            return __('Choose a different, available asset type', 'mist');
+        }
+
+        $conn = (int) $f['plugin_mist_connections_id'];
+        $site = (new DbSiteStore($conn))->mapping()[(string) $f['site_key']] ?? null;
+        if ($site === null || (int) $site['entities_id'] <= 0 || !empty($site['is_missing'])) {
+            return __("This device's Mist site is not mapped - map it in Setup first", 'mist');
+        }
+        if (!Session::haveAccessToEntity((int) $site['entities_id'])) {
+            return __('You do not have access to this site\'s entity', 'mist');
+        }
+
+        $exclude = (string) $f['itemtype'] . '#' . (string) $f['items_id'];
+        $lookup  = new DbAssetLookup([$itemtype]);
+        $other   = static fn (array $o): bool => $o['itemtype'] . '#' . $o['items_id'] !== $exclude;
+        // Empty serial/MAC is never matched (mirrors Resolver::decide): a blank would hit every blank asset.
+        $serial = trim((string) $f['serial']);
+        if ($serial !== '') {
+            if (array_filter($lookup->bySerial($serial), $other) !== []) {
+                return __('The serial number also matches another GLPI asset of that type - resolve that first', 'mist');
+            }
+        }
+        $mac = (string) $f['mac'];
+        if ($mac !== '') {
+            if (array_filter($lookup->byMac($mac), $other) !== []) {
+                return __('The MAC address also matches another GLPI asset of that type - resolve that first', 'mist');
+            }
+        }
+
+        $gw      = new GlpiAssetGateway((int) Config::get('autoupdatesystems_id'));
+        $desired = AssetPlanner::desired($f, (int) $site['locations_id']);
+        $plan    = AssetPlanner::plan('create', $desired, null, Config::enabledFields(), Capabilities::forItemtype($itemtype), [], []);
+        try {
+            $new_id = $gw->create($itemtype, [
+                'entities_id'  => (int) $site['entities_id'],
+                'locations_id' => (int) $site['locations_id'],
+                'serial'       => (string) $f['serial'],
+                'model'        => (string) $f['model'],
+            ], $plan['write']);
+        } catch (\Throwable $e) {
+            return $e->getMessage();
+        }
+
+        $linked = $this->update([
+            'id'            => $id,
+            'itemtype'      => $itemtype,
+            'items_id'      => $new_id,
+            'is_manual'     => 1,
+            'match_source'  => State::S_MANUAL,
+            'match_state'   => State::LINKED,
+            'review_reason' => '',
+            'is_adopted'    => 0,
+            'adoption_diff' => '[]',
+            'signals'       => '[]',
+        ]);
+        if (!$linked) {
+            return sprintf(__('Created %s #%d but could not relink this device to it - link it manually with Pin', 'mist'), $itemtype, $new_id);
+        }
         return null;
     }
 
@@ -372,6 +451,16 @@ class Device extends CommonDBTM
             }
             echo Html::submit(__('Retry at next sync', 'mist'), ['name' => 'retry', 'class' => 'btn btn-outline-secondary']);
             Html::closeForm();
+
+            $move_types = array_values(array_diff(self::mappedItemtypes(), [(string) $f['itemtype']]));
+            if ((int) $f['items_id'] > 0 && $move_types !== []) {
+                echo "<form method='post' action='" . htmlescape(self::getFormURL()) . "' class='d-flex flex-wrap align-items-center gap-2 mt-2'>";
+                echo Html::hidden('id', ['value' => (int) $ID]);
+                Dropdown::showFromArray('move_itemtype', array_combine($move_types, array_map(static fn (string $t): string => $t::getTypeName(1), $move_types)), ['display' => true]);
+                echo Html::submit(__('Move to a different asset type', 'mist'), ['name' => 'move_type', 'class' => 'btn btn-outline-warning']);
+                echo '<span class="form-hint w-100">' . __s('Creates a new asset of the chosen type and relinks this device to it. The old asset is kept untouched - delete or trash it yourself if you no longer need it.', 'mist') . '</span>';
+                Html::closeForm();
+            }
         }
         echo '</div></div>';
         return true;

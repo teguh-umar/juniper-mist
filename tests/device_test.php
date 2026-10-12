@@ -24,14 +24,14 @@ check('site-moved signal row is labelled Entity', $entity_rows[0]['key'] === 'en
 $src = (string) file_get_contents(MIST_ROOT . '/src/Device.php');
 check('cannot create/delete/purge from the UI', str_contains($src, 'function canCreate(): bool') && str_contains($src, 'function canPurge(): bool'));
 check('pin locks the row (human correction locks, hub §4)', str_contains($src, "'is_manual'    => 1"));
-check('actions require config UPDATE', substr_count((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'Session::checkRight(RightDefinition::CONFIG, UPDATE)') === 4);
+check('actions require config UPDATE', substr_count((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'Session::checkRight(RightDefinition::CONFIG, UPDATE)') === 5);
 check('form page uses displayFullPageForItem with the shared sector', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "[\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'device']"));
 check('no count badge markup', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $src));
 
 $form = (string) file_get_contents(MIST_ROOT . '/front/device.form.php');
-check('every action reports the method result (no assumed success)', substr_count($form, '$error = $device->') === 4);
+check('every action reports the method result (no assumed success)', substr_count($form, '$error = $device->') === 5);
 check('Device::canUpdate follows plugin_mist_config, not the read-only monitoring right', (bool) preg_match('/function canUpdate\(\): bool\s*\{[^}]*Session::haveRight\(RightDefinition::CONFIG, UPDATE\)/s', $src));
-check('all four actions check the ROW first (suite rule 17)', substr_count($src, '$this->can($id, UPDATE)') === 4);
+check('all five actions check the ROW first (suite rule 17)', substr_count($src, '$this->can($id, UPDATE)') === 5);
 check('pin checks the target asset right', str_contains($src, '$asset->can($items_id, UPDATE)'));
 check('pin applies the suite link-visibility rule (rule 9)', str_contains($src, 'EntityScope::assetLinkable('));
 check('apply Mist values checks the asset without the link rule', str_contains($src, '$this->assetGuard((string) $this->fields[\'itemtype\'], (int) $this->fields[\'items_id\'], false)'));
@@ -43,4 +43,16 @@ check('entity search option present (core restricts the list, rule 16)', str_con
 
 check('form reads its connection through Connection with a rights check (rules 5, 17)', str_contains($src, 'new Connection()') && str_contains($src, '->can($cid, READ)'));
 check('form no longer reads the connection row unrestricted', !str_contains($src, 'DbConnectionStore())->find('));
+check('moveToType method exists', str_contains($src, 'public function moveToType('));
+check('moveToType checks the row before anything else', (bool) preg_match('/function moveToType\(int \$id, string \$itemtype\): \?string\s*\{\s*if \(!\$this->can\(\$id, UPDATE\)\)/', $src));
+check('moveToType refuses moving to the same itemtype', str_contains($src, "\$itemtype === (string) \$f['itemtype']"));
+check('moveToType excludes the devices own current link from the duplicate-serial/MAC check', str_contains($src, "\$o['itemtype'] . '#' . \$o['items_id'] !== \$exclude"));
+check('moveToType guards bySerial inside the empty-serial check', (bool) preg_match('/function moveToType.*?if \(\$serial !== \'\'\) \{[^}]*bySerial/s', $src));
+check('moveToType guards byMac inside the empty-mac check', (bool) preg_match('/function moveToType.*?if \(\$mac !== \'\'\) \{[^}]*byMac/s', $src));
+check('moveToType checks the relink write result (no orphan on failure)', str_contains($src, '$linked = $this->update(') && str_contains($src, 'if (!$linked)'));
+check('moveToType checks the site entity is accessible before matching', str_contains($src, "Session::haveAccessToEntity((int) \$site['entities_id'])"));
+check('moveToType requires the site to be mapped', str_contains($src, 'map it in Setup first'));
+check('moveToType locks the row as manual, like pin', (bool) preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv) && str_contains($mv[0], 'State::S_MANUAL'));
+check('moveToType never deletes, purges or trashes anything (guardrail: a human decides)', !preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv) ? false : !preg_match('/->\s*(delete|deleteFromDB|purge|trash|trashBin|restore|dropTable)\s*\(|::\s*delete/', $mv[0]));
+check('front/device.form.php wires move_type', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "isset(\$_POST['move_type'])"));
 done();

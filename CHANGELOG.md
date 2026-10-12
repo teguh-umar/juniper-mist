@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+- Devices page: a dedicated "Mist connections" list page, and the connection form's breadcrumb
+  now correctly says "Mist connections" instead of "Mist devices".
+- Setup: a Mist site that is genuinely not mapped is now clearly labelled "Not mapped" above the
+  entity picker, instead of silently looking assigned to "Root Entity" (a GLPI display quirk:
+  entity id 0 is a real row named "Root Entity", unlike other dropdowns where 0 means "none").
+  The underlying data was never affected - only the display.
+- Devices page: "Move to a different asset type". For a device already linked to the wrong GLPI
+  asset type (for example an Access Point that was created as Network Devices before the
+  category map was corrected), create a new asset of the right type with the device's known
+  Mist fields, and relink the device to it. The previous asset is never deleted or trashed -
+  that stays a manual decision.
+- Devices page: a new "GLPI asset type" column and filter, to find devices linked to the wrong
+  asset type after a category map correction (for example filter Type = Access Point and GLPI
+  asset type = Network Devices).
+
 ## 0.1.0
 
 - First release: Juniper Mist (cloud) -> GLPI 11 asset import, built for a shared instance

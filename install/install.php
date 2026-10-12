@@ -85,6 +85,8 @@ function plugin_mist_install()
             `status_synced_at` TIMESTAMP NULL DEFAULT NULL,
             `itemtype` VARCHAR(255) NOT NULL DEFAULT '',
             `items_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `prior_itemtype` VARCHAR(255) NOT NULL DEFAULT '',
+            `prior_items_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `match_state` VARCHAR(16) NOT NULL DEFAULT 'pending',
             `match_source` VARCHAR(16) NOT NULL DEFAULT '',
             `review_reason` VARCHAR(32) NOT NULL DEFAULT '',
@@ -184,5 +186,9 @@ function plugin_mist_upgrade_schema(): void
         if ($DB->tableExists($t) && !$DB->fieldExists($t, 'plugin_mist_connections_id')) {
             $DB->doQuery("ALTER TABLE `$t` ADD `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `id`, DROP INDEX `$key`, ADD UNIQUE KEY `$key` (`plugin_mist_connections_id`, `$key`)");
         }
+    }
+
+    if ($DB->tableExists($devices) && !$DB->fieldExists($devices, 'prior_itemtype')) {
+        $DB->doQuery("ALTER TABLE `$devices` ADD `prior_itemtype` VARCHAR(255) NOT NULL DEFAULT '' AFTER `items_id`, ADD `prior_items_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `prior_itemtype`");
     }
 }

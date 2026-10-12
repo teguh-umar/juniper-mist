@@ -75,4 +75,6 @@ check('front/device.form.php wires move_type', str_contains((string) file_get_co
 check('search option 21 filters/displays the GLPI asset type', str_contains($src, "\$o(21, 'itemtype', __('GLPI asset type', 'mist'), 'specific'"));
 check('itemtype column resolves to a readable type name', str_contains($src, "'itemtype'      => htmlescape(\$v !== '' && class_exists(\$v) ? \$v::getTypeName(1) : \$v),"));
 check('itemtype filter dropdown offers the configured asset types, guarded against a type no longer loadable', str_contains($src, "'itemtype'      => array_combine(self::mappedItemtypes(), array_map(static fn (string \$t): string => class_exists(\$t) ? \$t::getTypeName(1) : \$t, self::mappedItemtypes())),"));
+check('moveToType records the prior link for the needs-cleanup indicator', str_contains($src, "'prior_itemtype' => (string) \$f['itemtype'],") && str_contains($src, "'prior_items_id' => (int) \$f['items_id'],"));
+
 done();

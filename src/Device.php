@@ -305,6 +305,7 @@ class Device extends CommonDBTM
             $o(18, 'is_adopted', __('Adopted existing asset', 'mist'), 'bool'),
             $o(19, 'is_manual', __('Pinned manually', 'mist'), 'bool'),
             $o(20, 'last_error', __('Last error', 'mist'), 'text'),
+            $o(21, 'itemtype', __('GLPI asset type', 'mist'), 'specific', ['searchtype' => ['equals', 'notequals']]),
             ['id' => 80, 'table' => 'glpi_entities', 'field' => 'completename', 'name' => Entity::getTypeName(1), 'datatype' => 'dropdown', 'massiveaction' => false],
         ];
     }
@@ -320,6 +321,7 @@ class Device extends CommonDBTM
             'match_state'   => htmlescape(State::stateLabels()[$v] ?? $v),
             'review_reason' => htmlescape(State::reasonLabels()[$v] ?? $v),
             'items_id'      => self::assetLink((string) ($values['itemtype'] ?? ''), (int) $v),
+            'itemtype'      => htmlescape($v !== '' && class_exists($v) ? $v::getTypeName(1) : $v),
             'site_key'      => htmlescape(self::siteName($v, (int) ($values['plugin_mist_connections_id'] ?? 0))),
             'signals'       => in_array($v, ['', '[]', '{}'], true) ? '' : __s('Yes'),
             default         => parent::getSpecificValueToDisplay($field, $values, $options),
@@ -335,6 +337,7 @@ class Device extends CommonDBTM
             'match_state'   => State::stateLabels(),
             'review_reason' => State::reasonLabels(),
             'device_type'   => ItemtypeMap::TYPE_NAMES,
+            'itemtype'      => array_combine(self::mappedItemtypes(), array_map(static fn (string $t): string => class_exists($t) ? $t::getTypeName(1) : $t, self::mappedItemtypes())),
             default         => null,
         };
         if ($choices !== null) {

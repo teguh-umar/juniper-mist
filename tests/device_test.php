@@ -55,4 +55,7 @@ check('moveToType requires the site to be mapped', str_contains($src, 'map it in
 check('moveToType locks the row as manual, like pin', (bool) preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv) && str_contains($mv[0], 'State::S_MANUAL'));
 check('moveToType never deletes, purges or trashes anything (guardrail: a human decides)', !preg_match('/function moveToType.*?(?=\n    public function|\n    private function|\z)/s', $src, $mv) ? false : !preg_match('/->\s*(delete|deleteFromDB|purge|trash|trashBin|restore|dropTable)\s*\(|::\s*delete/', $mv[0]));
 check('front/device.form.php wires move_type', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "isset(\$_POST['move_type'])"));
+check('search option 21 filters/displays the GLPI asset type', str_contains($src, "\$o(21, 'itemtype', __('GLPI asset type', 'mist'), 'specific'"));
+check('itemtype column resolves to a readable type name', str_contains($src, "'itemtype'      => htmlescape(\$v !== '' && class_exists(\$v) ? \$v::getTypeName(1) : \$v),"));
+check('itemtype filter dropdown offers the configured asset types, guarded against a type no longer loadable', str_contains($src, "'itemtype'      => array_combine(self::mappedItemtypes(), array_map(static fn (string \$t): string => class_exists(\$t) ? \$t::getTypeName(1) : \$t, self::mappedItemtypes())),"));
 done();

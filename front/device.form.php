@@ -32,6 +32,12 @@ if (isset($_POST['retry'])) {
     Session::addMessageAfterRedirect($error === null ? __s('Sync scheduled; it runs within a minute.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
     Html::back();
 }
+if (isset($_POST['move_type'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $error = $device->moveToType($id, (string) ($_POST['move_itemtype'] ?? ''));
+    Session::addMessageAfterRedirect($error === null ? __s('Moved to the new asset type. The previous asset was left untouched.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
+    Html::back();
+}
 
 Session::checkRight(RightDefinition::MONITORING, READ);
 

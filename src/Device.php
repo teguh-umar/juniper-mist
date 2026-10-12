@@ -267,6 +267,49 @@ class Device extends CommonDBTM
                 $old->delete(['id' => (int) $f['items_id']]);
             }
         }
+
+        // Best-effort: carry the old asset's Model picture to the new asset's Model, if the new
+        // Model has none yet. GLPI keeps a separate Model table per asset class, so renaming two
+        // models "AP43" on different itemtypes does not link their pictures. Never overwrites an
+        // existing picture on the new model, and a failure here never undoes the move itself.
+        try {
+            $old_item = getItemForItemtype((string) $f['itemtype']);
+            $new_item = getItemForItemtype($itemtype);
+            if ($old_item instanceof CommonDBTM && $new_item instanceof CommonDBTM && $old_item->getFromDB((int) $f['items_id']) && $new_item->getFromDB($new_id)) {
+                $old_model_class = $old_item->getModelClass();
+                $new_model_class = $new_item->getModelClass();
+                $old_model_id     = (int) ($old_item->fields[$old_item->getModelForeignKeyField()] ?? 0);
+                $new_model_id     = (int) ($new_item->fields[$new_item->getModelForeignKeyField()] ?? 0);
+                if ($old_model_class !== '' && $new_model_class !== '' && $old_model_id > 0 && $new_model_id > 0) {
+                    $old_model = getItemForItemtype($old_model_class);
+                    $new_model = getItemForItemtype($new_model_class);
+                    if ($old_model instanceof CommonDBTM && $new_model instanceof CommonDBTM && $old_model->getFromDB($old_model_id) && $new_model->getFromDB($new_model_id) && $new_model->can($new_model_id, UPDATE)) {
+                        $copy = [];
+                        foreach (['picture_front', 'picture_rear'] as $field) {
+                            if (!$old_model->isField($field) || !$new_model->isField($field) || empty($old_model->fields[$field]) || !empty($new_model->fields[$field])) {
+                                continue;
+                            }
+                            $src_file = GLPI_PICTURE_DIR . '/' . $old_model->fields[$field];
+                            if (!is_file($src_file)) {
+                                continue;
+                            }
+                            // Copy the FILE under a new name - never share one file between two Model
+                            // rows, so a later replace/purge on either side can never damage the other.
+                            $new_name = uniqid('mist_', true) . '.' . pathinfo($src_file, PATHINFO_EXTENSION);
+                            if (copy($src_file, GLPI_PICTURE_DIR . '/' . $new_name)) {
+                                $copy[$field] = $new_name;
+                            }
+                        }
+                        if ($copy !== []) {
+                            $new_model->update(['id' => $new_model_id] + $copy);
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Best-effort only: a picture-copy failure never undoes an already-successful move.
+        }
+
         return null;
     }
 

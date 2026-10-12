@@ -76,5 +76,11 @@ check('search option 21 filters/displays the GLPI asset type', str_contains($src
 check('itemtype column resolves to a readable type name', str_contains($src, "'itemtype'      => htmlescape(\$v !== '' && class_exists(\$v) ? \$v::getTypeName(1) : \$v),"));
 check('itemtype filter dropdown offers the configured asset types, guarded against a type no longer loadable', str_contains($src, "'itemtype'      => array_combine(self::mappedItemtypes(), array_map(static fn (string \$t): string => class_exists(\$t) ? \$t::getTypeName(1) : \$t, self::mappedItemtypes())),"));
 check('moveToType records the prior link for the needs-cleanup indicator', str_contains($src, "'prior_itemtype' => (string) \$f['itemtype'],") && str_contains($src, "'prior_items_id' => (int) \$f['items_id'],"));
+check('moveToType carries the old model\'s picture (picture_front/picture_rear) to the new model', str_contains($src, "foreach (['picture_front', 'picture_rear'] as \$field)"));
+check('the picture copy never overwrites an existing picture on the new model', str_contains($src, "empty(\$old_model->fields[\$field]) || !empty(\$new_model->fields[\$field])"));
+check('the picture copy is wrapped so a failure never undoes an already-successful move', (bool) preg_match('/\} catch \(\\\\Throwable \$e\) \{\s*\/\/ Best-effort only: a picture-copy failure never undoes an already-successful move\./', $src));
+check('the picture copy checks UPDATE rights on the new model before writing it', str_contains($src, '$new_model->can($new_model_id, UPDATE)'));
+check('the picture copy copies the FILE to a new name, never shares one file between two models', str_contains($src, 'copy($src_file, GLPI_PICTURE_DIR'));
+check('the picture-copy block never writes to the old asset or old model - only $new_model->update( appears inside it', (bool) preg_match('/\/\/ Best-effort: carry the old asset\'s Model picture.*?try \{(.*?)\} catch \(\\\\Throwable \$e\) \{/s', $src, $blk) && !preg_match('/\$old_(item|model)->\s*(update|add|delete|purge|trash)\s*\(/', $blk[1]) && str_contains($blk[1], '$new_model->update('));
 
 done();

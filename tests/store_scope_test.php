@@ -16,5 +16,9 @@ check('device save is keyed by connection + device', str_contains($devs, "['plug
 check('device row stamps its connection and entity', str_contains($devs, "\$values['plugin_mist_connections_id'] = \$this->connection_id") && str_contains($devs, "'entities_id'"));
 check('device markMissing is scoped to the connection', str_contains($devs, "\$where = ['plugin_mist_connections_id' => \$this->connection_id, 'is_missing' => 0]"));
 check('counts are scoped to the connection', str_contains($devs, "'WHERE' => ['plugin_mist_connections_id' => \$this->connection_id]"));
+check('DbDeviceStore has needsCleanup()', str_contains($devs, 'public function needsCleanup(): array'));
+check('needsCleanup only reports a still-live old asset (checks is_deleted)', str_contains($devs, "empty(\$item->fields['is_deleted'])"));
+check('needsCleanup skips a device re-linked back to its own prior asset', str_contains($devs, "(string) \$row['itemtype'] === (string) \$row['prior_itemtype'] && (int) \$row['items_id'] === (int) \$row['prior_items_id']"));
+check('needsCleanup scopes to this connection', (bool) preg_match('/function needsCleanup\(\): array\s*\{.*?plugin_mist_connections_id.*?\$this->connection_id/s', $devs));
 
 done();

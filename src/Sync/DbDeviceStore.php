@@ -71,4 +71,39 @@ final class DbDeviceStore implements DeviceStore
         }
         return $out;
     }
+
+    /**
+     * Devices whose "Move to a different asset type" left the old asset in place (the admin did
+     * not tick "also trash it"), and that old asset is STILL live (not trashed or purged by
+     * anyone, through any means) - these are the ones that need manual cleanup.
+     *
+     * @return list<array{device_key: string, name: string, prior_itemtype: string, prior_items_id: int}>
+     */
+    public function needsCleanup(): array
+    {
+        global $DB;
+
+        $out = [];
+        foreach ($DB->request([
+            'SELECT' => ['device_key', 'name', 'itemtype', 'items_id', 'prior_itemtype', 'prior_items_id'],
+            'FROM'   => self::TABLE,
+            'WHERE'  => ['plugin_mist_connections_id' => $this->connection_id, 'prior_items_id' => ['>', 0]],
+        ]) as $row) {
+            // Re-linked back to its own prior asset (e.g. via Pin) - that asset is in active use, not stray.
+            if ((string) $row['itemtype'] === (string) $row['prior_itemtype'] && (int) $row['items_id'] === (int) $row['prior_items_id']) {
+                continue;
+            }
+            $itemtype = (string) $row['prior_itemtype'];
+            $item     = getItemForItemtype($itemtype);
+            if ($item instanceof \CommonDBTM && $item->getFromDB((int) $row['prior_items_id']) && empty($item->fields['is_deleted'])) {
+                $out[] = [
+                    'device_key'     => (string) $row['device_key'],
+                    'name'           => (string) $row['name'],
+                    'prior_itemtype' => $itemtype,
+                    'prior_items_id' => (int) $row['prior_items_id'],
+                ];
+            }
+        }
+        return $out;
+    }
 }

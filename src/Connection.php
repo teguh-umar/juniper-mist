@@ -198,6 +198,18 @@ class Connection extends CommonDBTM
                 }
             }
             echo '<div class="text-muted mb-2">' . implode(' · ', $parts) . '</div>';
+            $cleanup = (new DbDeviceStore($ID))->needsCleanup();
+            if ($cleanup !== []) {
+                echo '<div class="alert alert-warning">';
+                echo '<strong>' . htmlescape(sprintf(__('Needs cleanup: %d device(s) still have an old asset after a type move', 'mist'), count($cleanup))) . '</strong>';
+                echo '<ul class="mb-0">';
+                foreach ($cleanup as $c) {
+                    $old   = getItemForItemtype($c['prior_itemtype']);
+                    $label = $old instanceof CommonDBTM && $old->can($c['prior_items_id'], READ) ? $old->getLink() : htmlescape($c['prior_itemtype'] . ' #' . $c['prior_items_id']);
+                    echo '<li>' . htmlescape($c['name']) . ' - ' . $label . '</li>';
+                }
+                echo '</ul></div>';
+            }
         }
         echo '<div class="form-hint mb-3">' . __s('An HTTP proxy, if needed, is set in Setup > General > System (GLPI proxy); this plugin uses it.', 'mist') . '</div>';
 

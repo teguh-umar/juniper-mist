@@ -247,6 +247,8 @@ class Device extends CommonDBTM
             'id'            => $id,
             'itemtype'      => $itemtype,
             'items_id'      => $new_id,
+            'prior_itemtype' => (string) $f['itemtype'],
+            'prior_items_id' => (int) $f['items_id'],
             'is_manual'     => 1,
             'match_source'  => State::S_MANUAL,
             'match_state'   => State::LINKED,

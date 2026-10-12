@@ -8,30 +8,30 @@ the data never exercised (hub §4).
 - [ ] Network team opened PROD-GLPI-VM -> api.ac2.mist.com:443 (direct or via proxy).
       Check: `curl -s -o /dev/null -w '%{http_code}\n' https://api.ac2.mist.com/api/v1/self` -> `401`.
       If a proxy is required, set it in GLPI Setup > General > System (proxy) before step 3.
-- [ ] A Mist org API token is available (read-only recommended; the current token has
+- [x] A Mist org API token is available (read-only recommended; the current token has
       site-level write, and the plugin never uses it).
-- [ ] Wireless definition (and Security, if gateways exist) has the Network ports and Components capacities.
+- [x] Wireless definition (and Security, if gateways exist) has the Network ports and Components capacities.
 - [ ] **Decide which GLPI entity owns the shared connection** (spec §13 item 8): the entity that
       should see devices from a site that is not yet mapped, and whose descendants are the only
       valid targets for the site map. Ask the user before step 2 if this is not already decided.
 
 ## 1. Install
-- [ ] Copy `mistv0.1.0.zip` to the VM and extract it to `/data/www/glpi/plugins/mist`.
-- [ ] `sudo -u nginx php /data/www/glpi/bin/console plugin:install mist --username=<admin>`
-- [ ] `sudo -u nginx php /data/www/glpi/bin/console plugin:activate mist`
+- [x] Copy `mistv0.1.0.zip` to the VM and extract it to `/data/www/glpi/plugins/mist`.
+- [x] `sudo -u nginx php /data/www/glpi/bin/console plugin:install mist --username=<admin>`
+- [x] `sudo -u nginx php /data/www/glpi/bin/console plugin:activate mist`
 - [ ] Setup > Plugins shows "Juniper Mist 0.1.0, Enabled" (screenshot).
 
 ## 2. Create the first connection
-- [ ] Setup > General > (suite tab) > Juniper Mist: the "Mist connections" table is empty. Click
+- [x] Setup > General > (suite tab) > Juniper Mist: the "Mist connections" table is empty. Click
       **Add connection**.
-- [ ] Fill in: Name (e.g. "ORG-A"), **Owner entity** (the entity decided in step 0), Mist API
+- [x] Fill in: Name (e.g. "ORG-A"), **Owner entity** (the entity decided in step 0), Mist API
       host `api.ac2.mist.com`, paste the token. Click **Add**.
 - [ ] On the connection's own page, click **Test connection**: the message names the organisation
       ORG-A, and "Organisation" / "Token roles" are filled in. A warning appears if the token
       has `write` anywhere.
 
 ## 3. Selfcheck
-- [ ] `sudo -u nginx php /data/www/glpi/plugins/mist/tools/selfcheck.php` -> paste the output.
+- [x] `sudo -u nginx php /data/www/glpi/plugins/mist/tools/selfcheck.php` -> paste the output.
       Every check must PASS **except** `mist/connection`, which fails only until step 0's network
       access is open. In particular `connections/secured`, `connections/orphans`,
       `connections/scope` and `suite/lib-shas` (Menu r2 `34F40CBB…CCF88`, ConfigTab r4

@@ -32,4 +32,5 @@ check('no count badges', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $form));
 $locdd = (string) strstr((string) strstr($form, '\Location::dropdown('), ']);', true);
 check('site map Location dropdown is limited to the allowed entities, never entity -1', $locdd !== '' && !str_contains($locdd, "'entity'   => -1") && !preg_match("/'entity'\s*=>\s*-1/", $locdd) && str_contains($locdd, '$allowed'));
 check('controller passes a location visibility closure built on EntityScope::assetLinkable', str_contains($ctl, 'EntityScope::assetLinkable(') && str_contains($ctl, 'getFromDB('));
+check('unmapped site rows show a clear "not mapped" warning (entity 0 displays as "Root Entity" in GLPI, which is misleading)', str_contains($form, "if (\$stored === 0) {") && str_contains($form, "Not mapped - devices at this site are not imported until you choose an entity"));
 done();

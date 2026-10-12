@@ -34,8 +34,12 @@ if (isset($_POST['retry'])) {
 }
 if (isset($_POST['move_type'])) {
     Session::checkRight(RightDefinition::CONFIG, UPDATE);
-    $error = $device->moveToType($id, (string) ($_POST['move_itemtype'] ?? ''));
-    Session::addMessageAfterRedirect($error === null ? __s('Moved to the new asset type. The previous asset was left untouched.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
+    $trash_old = !empty($_POST['move_trash_old']);
+    $error = $device->moveToType($id, (string) ($_POST['move_itemtype'] ?? ''), $trash_old);
+    $success = $trash_old
+        ? __('Moved to the new asset type. The previous asset is trashed if you have the right to delete it - check GLPI\'s Trash to confirm.', 'mist')
+        : __('Moved to the new asset type. The previous asset was left untouched.', 'mist');
+    Session::addMessageAfterRedirect($error === null ? __s($success) : htmlescape($error), false, $error === null ? INFO : ERROR);
     Html::back();
 }
 

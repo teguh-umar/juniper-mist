@@ -246,6 +246,9 @@ class Connection extends CommonDBTM
                 echo '</td><td>' . htmlescape((string) \Dropdown::getDropdownName('glpi_locations', (int) $row['locations_id'])) . '</td></tr>';
                 continue;
             }
+            if ($stored === 0) {
+                echo '<div class="small text-warning mb-1">' . __s('Not mapped - devices at this site are not imported until you choose an entity', 'mist') . '</div>';
+            }
             \Entity::dropdown([
                 'name'                => 'sitemap[' . $k . '][entities_id]',
                 'value'               => $stored,

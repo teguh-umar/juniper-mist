@@ -70,7 +70,7 @@ check('moveToType checks maybeDeleted() before ever calling delete() (an itemtyp
 check('front/device.form.php reads the trash_old checkbox and passes it through', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "\$trash_old = !empty(\$_POST['move_trash_old']);"));
 check('front/device.form.php actually passes trash_old to moveToType (not just reads it)', (bool) preg_match('/moveToType\(\$id,\s*\(string\)\s*\(\$_POST\[\'move_itemtype\'\]\s*\?\?\s*\'\'\),\s*\$trash_old\)/', (string) file_get_contents(MIST_ROOT . '/front/device.form.php')));
 check('the trashed-branch message is honest about it being conditional on rights', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'is trashed if you have the right to delete it'));
-check('the trash-old checkbox has no checked attribute (unchecked by default)', (bool) preg_match('/<input[^>]*name=[\'"]move_trash_old[\'"][^>]*>/', $src, $chk) && !str_contains($chk[0], 'checked'));
+check('the trash-old checkbox is checked by default (avoid leaving a duplicate asset by default)', (bool) preg_match('/<input[^>]*name=[\'"]move_trash_old[\'"][^>]*>/', $src, $chk) && str_contains($chk[0], 'checked'));
 check('front/device.form.php wires move_type', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "isset(\$_POST['move_type'])"));
 check('search option 21 filters/displays the GLPI asset type', str_contains($src, "\$o(21, 'itemtype', __('GLPI asset type', 'mist'), 'specific'"));
 check('itemtype column resolves to a readable type name', str_contains($src, "'itemtype'      => htmlescape(\$v !== '' && class_exists(\$v) ? \$v::getTypeName(1) : \$v),"));

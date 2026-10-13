@@ -513,9 +513,9 @@ class Device extends CommonDBTM
                 echo "<form method='post' action='" . htmlescape(self::getFormURL()) . "' class='d-flex flex-wrap align-items-center gap-2 mt-2'>";
                 echo Html::hidden('id', ['value' => (int) $ID]);
                 Dropdown::showFromArray('move_itemtype', array_combine($move_types, array_map(static fn (string $t): string => $t::getTypeName(1), $move_types)), ['display' => true]);
-                echo '<div class="form-check"><input class="form-check-input" type="checkbox" name="move_trash_old" value="1" id="mist-move-trash-old"><label class="form-check-label" for="mist-move-trash-old">' . __s("Also trash the old asset (recoverable from GLPI's trash)", 'mist') . '</label></div>';
+                echo '<div class="form-check"><input class="form-check-input" type="checkbox" name="move_trash_old" value="1" id="mist-move-trash-old" checked><label class="form-check-label" for="mist-move-trash-old">' . __s("Also trash the old asset (recoverable from GLPI's trash)", 'mist') . '</label></div>';
                 echo Html::submit(__('Move to a different asset type', 'mist'), ['name' => 'move_type', 'class' => 'btn btn-outline-warning']);
-                echo '<span class="form-hint w-100">' . __s('Creates a new asset of the chosen type and relinks this device to it. The old asset is kept untouched unless you tick the box above - you can also delete or trash it yourself any time.', 'mist') . '</span>';
+                echo '<span class="form-hint w-100">' . __s('Creates a new asset of the chosen type and relinks this device to it. Checked by default to avoid a duplicate asset - untick to keep the old asset untouched instead.', 'mist') . '</span>';
                 Html::closeForm();
             }
         }

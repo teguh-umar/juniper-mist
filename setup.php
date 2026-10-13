@@ -70,5 +70,10 @@ function plugin_init_mist()
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['mist'] =
         \GlpiPlugin\Mist\SuiteConfig::class . '::section';
 
-    // lib/pgnsuite/AssetTab.php ships byte-identical, but the Monitoring section is Plan 2.
+    // Shared "ICT Tools" asset-form tab (hub §5): shows this asset's linked Mist device.
+    if (!class_exists(\GlpiPlugin\Pgnsuite\AssetTab::class, false)) {
+        require_once __DIR__ . '/lib/pgnsuite/AssetTab.php';
+    }
+    \GlpiPlugin\Pgnsuite\AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes());
+    $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\AssetTab::HOOK]['mist'] = \GlpiPlugin\Mist\AssetSection::class . '::provide';
 }

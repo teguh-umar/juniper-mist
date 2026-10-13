@@ -10,7 +10,7 @@ check('rights tab on Profile', str_contains($src, "registerClass(\\GlpiPlugin\\M
 check('shared sidebar menu used (see menu_wiring_test)', !str_contains($src, "menu_toadd']['mist'] = ['mist'"));
 check('ConfigTab loaded without autoloader', str_contains($src, "class_exists(\\GlpiPlugin\\Pgnsuite\\ConfigTab::class, false)"));
 check('ConfigTab hook to SuiteConfig::section', str_contains($src, "\\GlpiPlugin\\Mist\\SuiteConfig::class . '::section'"));
-check('no AssetTab registration before Plan 2', !str_contains($src, 'AssetTab::register('));
+check('AssetTab registered for the mapped asset types (Plan 2 wired)', str_contains($src, 'AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes())'));
 check('no class_exists filtering of asset types at init', !preg_match('/class_exists\(\$/', $src));
 
 $sc = (string) file_get_contents(MIST_ROOT . '/tools/selfcheck.php');

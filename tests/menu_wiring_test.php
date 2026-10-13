@@ -8,7 +8,7 @@ check('shared Menu registered for mist', str_contains($setup, "\\GlpiPlugin\\Pgn
 check('mist entry provider hooked', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\Menu::HOOK]['mist'] = \\GlpiPlugin\\Mist\\Menu::class . '::entry';"));
 check('old own sector removed', !str_contains($setup, "['menu_toadd']['mist'] = ['mist'"));
 check('author is ICT', (bool) preg_match("/'author'\\s*=> 'ICT',/", $setup) && !str_contains($setup, 'PGN ICT'));
-check('AssetTab still not registered before Plan 2', !str_contains($setup, 'AssetTab::register('));
+check('AssetTab registered for the mapped asset types (Plan 2 wired)', str_contains($setup, 'AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes())'));
 
 $menu = (string) file_get_contents(MIST_ROOT . '/src/Menu.php');
 check('Menu provides entry()', str_contains($menu, 'public static function entry(): ?array'));

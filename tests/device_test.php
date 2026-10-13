@@ -83,4 +83,18 @@ check('the picture copy checks UPDATE rights on the new model before writing it'
 check('the picture copy copies the FILE to a new name, never shares one file between two models', str_contains($src, 'copy($src_file, GLPI_PICTURE_DIR'));
 check('the picture-copy block never writes to the old asset or old model - only $new_model->update( appears inside it', (bool) preg_match('/\/\/ Best-effort: carry the old asset\'s Model picture.*?try \{(.*?)\} catch \(\\\\Throwable \$e\) \{/s', $src, $blk) && !preg_match('/\$old_(item|model)->\s*(update|add|delete|purge|trash)\s*\(/', $blk[1]) && str_contains($blk[1], '$new_model->update('));
 
+$asec = (string) file_get_contents(MIST_ROOT . '/src/AssetSection.php');
+check('AssetSection.php exists and defines class AssetSection', is_file(MIST_ROOT . '/src/AssetSection.php') && str_contains($asec, 'final class AssetSection'));
+check('provide() returns [] when deviceFor() finds no Mist device (null-check before building the section)', (bool) preg_match('/function provide\(.*?if \(\$device === null\) \{\s*return \[\];\s*\}\s*return \[\[/s', $asec));
+check('AssetSection never calls ->update( on anything', !str_contains($asec, '->update('));
+check('AssetSection never calls ->add( on anything', !str_contains($asec, '->add('));
+check('AssetSection never calls ->delete( on anything', !str_contains($asec, '->delete('));
+check('AssetSection never purges or trashes anything', !str_contains($asec, '->purge(') && !str_contains($asec, '->trash('));
+check('deviceFor() checks can(..., READ) before returning the device (no Mist data for an unauthorized user)', (bool) preg_match('/function deviceFor\(.*?->can\(\(int\) \$device->fields\[\'id\'\], READ\)\)\s*\{\s*return null;\s*\}\s*return \$device;/s', $asec));
+check('render() shows the Notes in Mist label', (bool) preg_match('/function render\(.*?__s\(\'Notes in Mist\', \'mist\'\)/s', $asec));
+
+$setup = (string) file_get_contents(MIST_ROOT . '/setup.php');
+check('setup.php registers the shared asset tab with Device::mappedItemtypes() (not a hardcoded list)', str_contains($setup, 'AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes())'));
+check('setup.php wires the AssetTab::HOOK to AssetSection::provide', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\AssetTab::HOOK]['mist'] = \\GlpiPlugin\\Mist\\AssetSection::class . '::provide';"));
+
 done();

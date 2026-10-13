@@ -28,15 +28,22 @@ final class Config
         'autoupdatesystems_id' => '0',
     ];
 
+    /** @var array<string, string> request-scoped cache - AssetTab registration now reads this at every plugin_init. */
+    private static array $cache = [];
+
     public static function get(string $key): string
     {
-        $values = \Config::getConfigurationValues(self::CONTEXT, [$key]);
-        return (string) ($values[$key] ?? self::DEFAULTS[$key] ?? '');
+        if (!array_key_exists($key, self::$cache)) {
+            $values = \Config::getConfigurationValues(self::CONTEXT, [$key]);
+            self::$cache[$key] = (string) ($values[$key] ?? self::DEFAULTS[$key] ?? '');
+        }
+        return self::$cache[$key];
     }
 
     /** @param array<string, string> $values */
     public static function set(array $values): void
     {
+        self::$cache = [];
         \Config::setConfigurationValues(self::CONTEXT, $values);
     }
 

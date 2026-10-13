@@ -4,7 +4,6 @@ namespace GlpiPlugin\Mist;
 
 use CommonDBTM;
 use CommonGLPI;
-use Html;
 
 /**
  * Provides the "Juniper Mist" section of the shared ICT Tools asset-form tab

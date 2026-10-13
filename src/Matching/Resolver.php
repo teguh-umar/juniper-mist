@@ -57,7 +57,7 @@ final class Resolver
                     // Another inventory source took the asset: keep our stored link so we never re-create.
                     return self::d('none', State::REVIEW, State::R_OTHER_SOURCE, $source, $itemtype, $items_id);
                 }
-                return $this->linkTo($owner, $source !== '' ? $source : State::S_CREATED, null);
+                return $this->linkTo($owner, $source !== '' ? $source : State::S_CREATED, null, $target_itemtype);
             }
             if ($state === 'trashed') {
                 return self::d('none', State::TRASHED, '', $source, $itemtype, $items_id);
@@ -72,7 +72,7 @@ final class Resolver
         if ($serial !== '') {
             $hits = $this->lookup->bySerial($serial);
             if (count($hits) === 1) {
-                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_SERIAL, $scope);
+                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_SERIAL, $scope, $target_itemtype);
             }
             if (count($hits) > 1) {
                 return ['unpin' => $unpin] + self::d('none', State::REVIEW, State::R_SERIAL_MULTI, '', '', 0);
@@ -83,7 +83,7 @@ final class Resolver
         if ($mac !== '') {
             $hits = $this->lookup->byMac($mac);
             if (count($hits) === 1) {
-                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_MAC, $scope);
+                return ['unpin' => $unpin] + $this->linkTo($hits[0], State::S_MAC, $scope, $target_itemtype);
             }
             if (count($hits) > 1) {
                 return ['unpin' => $unpin] + self::d('none', State::REVIEW, State::R_MAC_MULTI, '', '', 0);
@@ -97,8 +97,14 @@ final class Resolver
         return ['unpin' => $unpin] + self::d('create', State::LINKED, '', State::S_CREATED, $target_itemtype, 0);
     }
 
-    /** @param array{itemtype: string, items_id: int, is_dynamic: bool, autoupdatesystems_id: int, entities_id?: int} $owner @param list<int>|null $scope */
-    private function linkTo(array $owner, string $source, ?array $scope): array
+    /**
+     * @param array{itemtype: string, items_id: int, is_dynamic: bool, autoupdatesystems_id: int, entities_id?: int} $owner
+     * @param list<int>|null $scope
+     * @param string $target_itemtype the itemtype this device type is currently configured for; '' skips the check
+     *        (callers that already represent a human decision - e.g. a live manual pin - never pass it, so that
+     *        choice is never second-guessed; only an auto-match by serial/MAC is flagged, hub §4 "human decides").
+     */
+    private function linkTo(array $owner, string $source, ?array $scope, string $target_itemtype = ''): array
     {
         if (self::outOfScope($owner, $scope)) {
             return self::d('none', State::REVIEW, State::R_OTHER_ENTITY, '', '', 0);
@@ -106,7 +112,8 @@ final class Resolver
         if ($this->isOtherSource($owner)) {
             return self::d('none', State::REVIEW, State::R_OTHER_SOURCE, '', '', 0);
         }
-        return self::d('update', State::LINKED, '', $source, $owner['itemtype'], $owner['items_id'], !$this->isOurs($owner));
+        $reason = ($target_itemtype !== '' && $owner['itemtype'] !== $target_itemtype) ? State::R_WRONG_ITEMTYPE : '';
+        return self::d('update', State::LINKED, $reason, $source, $owner['itemtype'], $owner['items_id'], !$this->isOurs($owner));
     }
 
     /** An owner without an entity (legacy fallback) is never flagged. @param list<int>|null $scope */

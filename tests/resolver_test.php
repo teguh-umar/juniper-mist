@@ -140,4 +140,45 @@ $l3->serial['S1'] = [owner($NE, 1, false, 0), owner($NE, 2, false, 0)];
 $d = $r3->decide(['itemtype' => $NE, 'items_id' => 9, 'is_manual' => 1, 'match_source' => State::S_MANUAL] + $dev, true, $NE);
 check('purged pin then serial_multi -> review with unpin true', $d['state'] === State::REVIEW && $d['reason'] === State::R_SERIAL_MULTI && $d['unpin'] === true);
 
+// Wrong-itemtype flag: an auto-match (serial/MAC) onto an asset of a different type than
+// currently configured is still adopted (never silently refused), but flagged for a human to
+// fix via Move - never on an itemtype that already matches what's configured.
+$WIRELESS = 'Glpi\CustomAsset\WirelessAsset';
+$l4 = new FakeLookup();
+$r4 = new Resolver($l4, MIST);
+$l4->serial['S1'] = [owner($WIRELESS, 20, false, 0)];
+$d = $r4->decide($dev, true, $NE);
+check('serial match on the wrong itemtype still adopts, flagged wrong_itemtype', $d['action'] === 'update' && $d['state'] === State::LINKED && $d['itemtype'] === $WIRELESS && $d['items_id'] === 20 && $d['adopt'] === true && $d['reason'] === State::R_WRONG_ITEMTYPE);
+
+$l5 = new FakeLookup();
+$r5 = new Resolver($l5, MIST);
+$l5->serial['S1'] = [owner($NE, 21, false, 0)];
+$d = $r5->decide($dev, true, $NE);
+check('serial match on the configured itemtype is never flagged', $d['action'] === 'update' && $d['itemtype'] === $NE && $d['reason'] === '');
+
+$l6 = new FakeLookup();
+$r6 = new Resolver($l6, MIST);
+$l6->mac['aabbccddee01'] = [owner($WIRELESS, 22, false, 0)];
+$d = $r6->decide(['serial' => ''] + $dev, true, $NE);
+check('MAC match on the wrong itemtype is also flagged wrong_itemtype', $d['action'] === 'update' && $d['itemtype'] === $WIRELESS && $d['reason'] === State::R_WRONG_ITEMTYPE);
+
+// A live manual pin is a human decision already - never second-guessed, whatever its itemtype.
+$l7 = new FakeLookup();
+$r7 = new Resolver($l7, MIST);
+$l7->state["{$WIRELESS}#30"] = 'live';
+$l7->owners["{$WIRELESS}#30"] = owner($WIRELESS, 30, false, 0);
+$pinned_other_type = ['itemtype' => $WIRELESS, 'items_id' => 30, 'is_manual' => 1, 'match_source' => State::S_MANUAL] + $dev;
+$d = $r7->decide($pinned_other_type, true, $NE);
+check('a manual pin onto a different itemtype than configured is never flagged (human already decided)', $d['action'] === 'update' && $d['itemtype'] === $WIRELESS && $d['reason'] === '');
+
+// The flag persists across later syncs too (rule 4: already linked, not manual), not only the
+// sync that first made the match - otherwise it would silently clear itself on the next run.
+$l8 = new FakeLookup();
+$r8 = new Resolver($l8, MIST);
+$l8->state["{$WIRELESS}#40"] = 'live';
+$l8->owners["{$WIRELESS}#40"] = owner($WIRELESS, 40, true, MIST);
+$already_linked_wrong_type = ['itemtype' => $WIRELESS, 'items_id' => 40, 'match_source' => State::S_SERIAL] + $dev;
+$d = $r8->decide($already_linked_wrong_type, true, $NE);
+check('an already-linked device on the wrong itemtype stays flagged on later syncs', $d['action'] === 'update' && $d['itemtype'] === $WIRELESS && $d['items_id'] === 40 && $d['reason'] === State::R_WRONG_ITEMTYPE);
+
 done();

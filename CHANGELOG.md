@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.3
+
+- Devices page: "Also trash the old asset" on "Move to a different asset type" is now checked by
+  default, to avoid leaving a duplicate asset behind by default. Untick it to keep the old asset
+  untouched, same as before.
+- Sync: a device matched by serial or MAC to an existing GLPI asset of a different type than
+  currently configured (for example an Access Point's serial matches an old Network Devices
+  entry, but Access Point is now mapped to Wireless) is still linked as before - never silently
+  refused, and never auto-moved either - but is now flagged with a new review reason,
+  "Linked asset is a different GLPI type than configured", visible on the Devices list (filter by
+  Review reason) and kept across later syncs, so it can be found and fixed with "Move to a
+  different asset type". A manual pin is never flagged, whatever its type.
+- Asset form, "Juniper Mist" tab: now also shows the device's State, and its Review reason when
+  there is one - previously only Notes in Mist was shown there.
+
 ## 0.2.2
 
 - Devices page: "Move to a different asset type" now also carries over the old asset's Model

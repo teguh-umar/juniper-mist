@@ -92,6 +92,9 @@ check('AssetSection never calls ->delete( on anything', !str_contains($asec, '->
 check('AssetSection never purges or trashes anything', !str_contains($asec, '->purge(') && !str_contains($asec, '->trash('));
 check('deviceFor() checks can(..., READ) before returning the device (no Mist data for an unauthorized user)', (bool) preg_match('/function deviceFor\(.*?->can\(\(int\) \$device->fields\[\'id\'\], READ\)\)\s*\{\s*return null;\s*\}\s*return \$device;/s', $asec));
 check('render() shows the Notes in Mist label', (bool) preg_match('/function render\(.*?__s\(\'Notes in Mist\', \'mist\'\)/s', $asec));
+check('render() shows the State label too', str_contains($asec, "__s('State')"));
+check('render() shows the Review reason only when non-empty (no clutter on a normal Linked row)', (bool) preg_match('/if \(\$reason !== \'\'\) \{\s*echo \'<tr>.*?Review reason/s', $asec));
+check('render() uses the single shared State::reasonLabels() (hub §4: one enum, one definition)', str_contains($asec, 'State::reasonLabels()[$reason]'));
 
 $setup = (string) file_get_contents(MIST_ROOT . '/setup.php');
 check('setup.php registers the shared asset tab with Device::mappedItemtypes() (not a hardcoded list)', str_contains($setup, 'AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes())'));

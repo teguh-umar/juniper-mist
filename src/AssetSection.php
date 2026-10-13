@@ -46,6 +46,12 @@ final class AssetSection
         $f = $device->fields;
         echo '<table class="table table-sm">';
         echo '<tr><th>' . __s('Notes in Mist', 'mist') . '</th><td>' . nl2br(htmlescape((string) ($f['notes'] ?? ''))) . '</td></tr>';
+        $state = (string) ($f['match_state'] ?? '');
+        echo '<tr><th>' . __s('State') . '</th><td>' . htmlescape(State::stateLabels()[$state] ?? $state) . '</td></tr>';
+        $reason = (string) ($f['review_reason'] ?? '');
+        if ($reason !== '') {
+            echo '<tr><th>' . __s('Review reason', 'mist') . '</th><td class="text-warning">' . htmlescape(State::reasonLabels()[$reason] ?? $reason) . '</td></tr>';
+        }
         echo '</table>';
         echo '<a class="btn btn-sm btn-outline-secondary" href="' . htmlescape(Device::getFormURLWithID((int) $f['id'])) . '"><i class="ti ti-external-link me-1"></i>' . __s('Open in Juniper Mist', 'mist') . '</a>';
     }

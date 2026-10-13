@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+- Devices page: "Move to a different asset type" now also carries over the old asset's Model
+  picture (front/rear) to the new asset's Model, when the new Model has none yet. The old
+  Model's picture is left untouched - the picture is physically copied to a new file, never
+  shared between the two Models.
+- Asset form: a new "Juniper Mist" section on the shared "ICT Tools" tab, for any asset linked
+  to a Mist device - shows "Notes in Mist" (read-only) with a link to the device's full page in
+  the plugin. Visible only to a user who can already read that device's row.
+
 ## 0.2.1
 
 - Devices page: "Move to a different asset type". For a device already linked to the wrong GLPI

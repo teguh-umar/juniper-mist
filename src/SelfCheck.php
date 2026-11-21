@@ -68,7 +68,7 @@ final class SelfCheck
                     foreach ($DB->request(['SELECT' => ['device_key', 'entities_id'], 'FROM' => 'glpi_plugin_mist_devices', 'WHERE' => ['plugin_mist_connections_id' => (int) $row['id']]]) as $dev) {
                         self::assert(\GlpiPlugin\Mist\EntityScope::inScope((int) $dev['entities_id'], $scope), "device {$dev['device_key']} has entity {$dev['entities_id']} outside the scope of connection #{$row['id']} (run a sync to re-stamp it)");
                     }
-                    foreach ($DB->request(['SELECT' => ['site_key', 'entities_id'], 'FROM' => 'glpi_plugin_mist_sites', 'WHERE' => ['plugin_mist_connections_id' => (int) $row['id'], 'entities_id' => ['>', 0]]]) as $site) {
+                    foreach ($DB->request(['SELECT' => ['site_key', 'entities_id'], 'FROM' => 'glpi_plugin_mist_sites', 'WHERE' => ['plugin_mist_connections_id' => (int) $row['id'], 'is_mapped' => 1]]) as $site) {
                         self::assert(\GlpiPlugin\Mist\EntityScope::inScope((int) $site['entities_id'], $scope), "site {$site['site_key']} is mapped outside the scope of connection #{$row['id']}");
                     }
                 }

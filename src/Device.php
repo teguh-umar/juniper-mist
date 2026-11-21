@@ -93,7 +93,7 @@ class Device extends CommonDBTM
     public static function siteUsable(string $site_key, int $connection_id): bool
     {
         $site = (new DbSiteStore($connection_id))->mapping()[$site_key] ?? null;
-        return $site !== null && (int) $site['entities_id'] > 0 && empty($site['is_missing']);
+        return $site !== null && !empty($site['is_mapped']) && empty($site['is_missing']);
     }
 
     /** @return list<string> */
@@ -211,7 +211,7 @@ class Device extends CommonDBTM
         }
         $conn = (int) $f['plugin_mist_connections_id'];
         $site = (new DbSiteStore($conn))->mapping()[(string) $f['site_key']] ?? null;
-        if ($site === null || (int) $site['entities_id'] <= 0 || !empty($site['is_missing'])) {
+        if ($site === null || empty($site['is_mapped']) || !empty($site['is_missing'])) {
             return __("This device's Mist site is not mapped - map it in Setup first", 'mist');
         }
         if (!Session::haveAccessToEntity((int) $site['entities_id'])) {
@@ -277,7 +277,7 @@ class Device extends CommonDBTM
 
         $conn = (int) $f['plugin_mist_connections_id'];
         $site = (new DbSiteStore($conn))->mapping()[(string) $f['site_key']] ?? null;
-        if ($site === null || (int) $site['entities_id'] <= 0 || !empty($site['is_missing'])) {
+        if ($site === null || empty($site['is_mapped']) || !empty($site['is_missing'])) {
             return __("This device's Mist site is not mapped - map it in Setup first", 'mist');
         }
         if (!Session::haveAccessToEntity((int) $site['entities_id'])) {

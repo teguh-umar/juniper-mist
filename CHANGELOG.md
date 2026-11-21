@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4-rc3
+
+- Setup: a Mist site can now be mapped to the root entity. "Not mapped" is its own choice in the
+  Entity dropdown (previously entity 0 meant "not mapped", so root could never be chosen). Devices
+  of a site mapped to root get their assets, and their device row, in the root entity. Root is
+  offered only when the connection is owned by the root entity (the connection's scope), and only
+  to users with access to it.
+- Upgrade: `glpi_plugin_mist_sites` gains an `is_mapped` flag; sites already mapped to an entity
+  keep their mapping, sites with no entity stay unmapped.
+
 ## 0.2.4-rc2
 
 - Devices page: the "Create new asset" button is no longer shown while the device's Mist site is

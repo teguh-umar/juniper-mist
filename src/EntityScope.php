@@ -16,10 +16,10 @@ final class EntityScope
         return $asset_entity === $row_entity || ($asset_recursive && in_array($asset_entity, $row_ancestors, true));
     }
 
-    /** D27: the entity a device row gets — the mapped site's entity, else the connection's own (never root by default). */
+    /** D27: the entity a device row gets — the mapped site's entity (root included, 0.2.4-rc3), else the connection's own (never root by default). */
     public static function stamp(int $site_entity, bool $site_usable, int $connection_entity): int
     {
-        return $site_usable && $site_entity > 0 ? $site_entity : $connection_entity;
+        return $site_usable ? $site_entity : $connection_entity;
     }
 
     /** @param list<int> $scope the connection's entity and everything below it */

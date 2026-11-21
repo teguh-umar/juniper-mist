@@ -37,7 +37,7 @@ final class Src implements MistSource
 }
 final class Sites implements SiteStore
 {
-    public array $map = ['s1' => ['entities_id' => 3, 'locations_id' => 8, 'is_missing' => false], 's2' => ['entities_id' => 0, 'locations_id' => 0, 'is_missing' => false]];
+    public array $map = ['s1' => ['entities_id' => 3, 'is_mapped' => true, 'locations_id' => 8, 'is_missing' => false], 's2' => ['entities_id' => 0, 'is_mapped' => false, 'locations_id' => 0, 'is_missing' => false]];
     public int $writes = 0;
     public function upsert(array $sites, string $now): void { $this->writes++; }
     public function markMissing(array $seen, string $now): void { $this->writes++; }
@@ -170,7 +170,7 @@ check('other devices still processed', $d->rows['id-8']['match_state'] === State
 
 // --- asset left in the old entity -> entity signal, persists across runs, never moves the asset
 $s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
-$si->map['s3'] = ['entities_id' => 4, 'locations_id' => 0, 'is_missing' => false];
+$si->map['s3'] = ['entities_id' => 4, 'is_mapped' => true, 'locations_id' => 0, 'is_missing' => false];
 $s->inv = [inv('9', 'switch', 's3', 'S9')];
 $d->rows['id-9'] = ['device_key' => 'id-9', 'site_key' => 's1', 'itemtype' => NE, 'items_id' => 90, 'match_state' => State::LINKED, 'match_source' => State::S_CREATED, 'is_manual' => 0, 'is_adopted' => 0, 'adoption_diff' => [], 'signals' => [], 'review_reason' => '', 'last_error' => ''];
 $l->live[NE . '#90'] = 'live';
@@ -217,7 +217,7 @@ check('row on a mapped site takes the site entity', $d->rows['id-1']['entities_i
 check('row on an unmapped site takes the connection entity, not root', $d->rows['id-2']['entities_id'] === 1);
 
 $s = new Src(); $si = new Sites(); $d = new Devs(); $l = new Lk(); $g = new Gw();
-$si->map['s1'] = ['entities_id' => 9, 'locations_id' => 8, 'is_missing' => false];   // drifted outside the scope
+$si->map['s1'] = ['entities_id' => 9, 'is_mapped' => true, 'locations_id' => 8, 'is_missing' => false];   // drifted outside the scope
 $s->inv = [inv('1', 'switch', 's1', 'S1')];
 $c = make($s, $si, $d, $l, $g)->run('2026-10-07 10:00:00');
 check('a site mapped outside the connection scope is treated as unmapped: nothing written', $g->calls === [] && $d->rows['id-1']['match_state'] === State::SITE_UNMAPPED && $c['site_unmapped'] === 1);

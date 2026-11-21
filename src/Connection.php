@@ -117,10 +117,10 @@ class Connection extends CommonDBTM
         return array_values(array_map('intval', getSonsOf('glpi_entities', $entity)));
     }
 
-    /** @return list<int> entities a site may be mapped to by this user: in scope, not root, accessible */
+    /** @return list<int> entities a site may be mapped to by this user: in the connection's scope (root only when the connection is owned by root), accessible */
     public static function allowedTargets(int $entity): array
     {
-        return array_values(array_filter(self::scope($entity), static fn (int $id): bool => $id > 0 && Session::haveAccessToEntity($id)));
+        return array_values(array_filter(self::scope($entity), static fn (int $id): bool => Session::haveAccessToEntity($id)));
     }
 
     public function showForm($ID, array $options = [])
@@ -250,22 +250,23 @@ class Connection extends CommonDBTM
         foreach ($rows as $row) {
             $k      = (string) $row['site_key'];
             $stored = (int) $row['entities_id'];
+            $mapped = (bool) $row['is_mapped'];
             echo '<tr><td>' . htmlescape($row['name']) . ($row['is_missing'] ? ' <span class="text-warning">(' . __s('no longer in Mist', 'mist') . ')</span>' : '') . '</td><td>';
-            if ($stored > 0 && !in_array($stored, $allowed, true)) {
+            if ($mapped && !in_array($stored, $allowed, true)) {
                 // Mapped by someone with wider access: show it read-only and post nothing for it;
                 // saveMapping only updates posted keys, so the stored mapping stays as it is.
                 echo htmlescape(\Dropdown::getDropdownName('glpi_entities', $stored)) . ' <span class="text-muted">(' . __s('not editable by you', 'mist') . ')</span>';
                 echo '</td><td>' . htmlescape((string) \Dropdown::getDropdownName('glpi_locations', (int) $row['locations_id'])) . '</td></tr>';
                 continue;
             }
-            if ($stored === 0) {
+            if (!$mapped) {
                 echo '<div class="small text-warning mb-1">' . __s('Not mapped - devices at this site are not imported until you choose an entity', 'mist') . '</div>';
             }
             \Entity::dropdown([
                 'name'                => 'sitemap[' . $k . '][entities_id]',
-                'value'               => $stored,
-                'display_emptychoice' => true,
-                'emptylabel'          => __('(not mapped)', 'mist'),
+                'value'               => $mapped ? $stored : SiteMap::NOT_MAPPED,
+                'display_emptychoice' => false,
+                'toadd'               => [SiteMap::NOT_MAPPED => __('(not mapped)', 'mist')],
                 'condition' => ['glpi_entities.id' => $allowed !== [] ? $allowed : [-1]],
                 'entity'              => -1,
                 'readonly'            => !$canedit,

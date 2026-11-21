@@ -98,7 +98,7 @@ final class DeviceSync
         ];
         $site       = $map[$dev['site_key']] ?? null;
         // A mapping that drifted outside the connection's entities (owner entity changed) counts as unmapped.
-        $mapped     = $site !== null && $site['entities_id'] > 0 && !$site['is_missing'] && EntityScope::inScope((int) $site['entities_id'], $this->scope);
+        $mapped     = $site !== null && !empty($site['is_mapped']) && !$site['is_missing'] && EntityScope::inScope((int) $site['entities_id'], $this->scope);
         $locations  = $mapped ? (int) $site['locations_id'] : 0;
         $row_entity = EntityScope::stamp((int) ($site['entities_id'] ?? 0), $mapped, $this->connection_entity);
         $target     = ($this->itemtype_for)((string) $dev['device_type']);

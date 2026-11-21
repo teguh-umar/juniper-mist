@@ -51,6 +51,7 @@ function plugin_mist_install()
             `address` TEXT NULL,
             `timezone` VARCHAR(64) NOT NULL DEFAULT '',
             `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `is_mapped` TINYINT NOT NULL DEFAULT 0,
             `locations_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `is_missing` TINYINT NOT NULL DEFAULT 0,
             `last_seen` TIMESTAMP NULL DEFAULT NULL,
@@ -186,6 +187,13 @@ function plugin_mist_upgrade_schema(): void
         if ($DB->tableExists($t) && !$DB->fieldExists($t, 'plugin_mist_connections_id')) {
             $DB->doQuery("ALTER TABLE `$t` ADD `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `id`, DROP INDEX `$key`, ADD UNIQUE KEY `$key` (`plugin_mist_connections_id`, `$key`)");
         }
+    }
+
+    // 0.2.4-rc3: root entity (id 0) can be a mapping target, so "mapped" is its own flag.
+    $sites = 'glpi_plugin_mist_sites';
+    if ($DB->tableExists($sites) && !$DB->fieldExists($sites, 'is_mapped')) {
+        $DB->doQuery("ALTER TABLE `$sites` ADD `is_mapped` TINYINT NOT NULL DEFAULT 0 AFTER `entities_id`");
+        $DB->doQuery("UPDATE `$sites` SET `is_mapped` = 1 WHERE `entities_id` > 0");
     }
 
     if ($DB->tableExists($devices) && !$DB->fieldExists($devices, 'prior_itemtype')) {

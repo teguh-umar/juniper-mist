@@ -49,6 +49,7 @@ final class DbSiteStore implements SiteStore
         foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id]]) as $row) {
             $out[(string) $row['site_key']] = [
                 'entities_id'  => (int) $row['entities_id'],
+                'is_mapped'    => (bool) $row['is_mapped'],
                 'locations_id' => (int) $row['locations_id'],
                 'is_missing'   => (bool) $row['is_missing'],
             ];
@@ -64,13 +65,13 @@ final class DbSiteStore implements SiteStore
         return iterator_to_array($DB->request(['FROM' => self::TABLE, 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id], 'ORDER' => 'name']), false);
     }
 
-    /** @param array<string, array{entities_id: int, locations_id: int}> $map */
+    /** @param array<string, array{entities_id: int, is_mapped: bool, locations_id: int}> $map */
     public function saveMapping(array $map): void
     {
         global $DB;
 
         foreach ($map as $site_key => $m) {
-            $DB->update(self::TABLE, ['entities_id' => $m['entities_id'], 'locations_id' => $m['locations_id']], ['plugin_mist_connections_id' => $this->connection_id, 'site_key' => $site_key]);
+            $DB->update(self::TABLE, ['entities_id' => $m['entities_id'], 'is_mapped' => $m['is_mapped'] ? 1 : 0, 'locations_id' => $m['locations_id']], ['plugin_mist_connections_id' => $this->connection_id, 'site_key' => $site_key]);
         }
     }
 }

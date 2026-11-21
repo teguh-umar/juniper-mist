@@ -32,7 +32,11 @@ check('no count badges', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $form));
 $locdd = (string) strstr((string) strstr($form, '\Location::dropdown('), ']);', true);
 check('site map Location dropdown is limited to the allowed entities, never entity -1', $locdd !== '' && !str_contains($locdd, "'entity'   => -1") && !preg_match("/'entity'\s*=>\s*-1/", $locdd) && str_contains($locdd, '$allowed'));
 check('controller passes a location visibility closure built on EntityScope::assetLinkable', str_contains($ctl, 'EntityScope::assetLinkable(') && str_contains($ctl, 'getFromDB('));
-check('unmapped site rows show a clear "not mapped" warning (entity 0 displays as "Root Entity" in GLPI, which is misleading)', str_contains($form, "if (\$stored === 0) {") && str_contains($form, "Not mapped - devices at this site are not imported until you choose an entity"));
+check('unmapped site rows show a clear "not mapped" warning (the root entity is a valid target now, so "(not mapped)" is its own choice, -1)', str_contains($form, "if (!\$mapped) {") && str_contains($form, "Not mapped - devices at this site are not imported until you choose an entity") && str_contains($form, "'toadd'               => [SiteMap::NOT_MAPPED =>") && str_contains($form, "'display_emptychoice' => false"));
+check('root entity can be a mapping target (allowedTargets no longer drops id 0)', !str_contains($form, '$id > 0 && Session::haveAccessToEntity'));
+$inst = (string) file_get_contents(MIST_ROOT . '/install/install.php');
+check('upgrade adds sites.is_mapped and flags the already-mapped rows', str_contains($inst, "ADD `is_mapped` TINYINT NOT NULL DEFAULT 0") && str_contains($inst, 'SET `is_mapped` = 1 WHERE `entities_id` > 0'));
+check('the sync, the actions and selfcheck read is_mapped, not entities_id > 0', str_contains((string) file_get_contents(MIST_ROOT . '/src/Sync/DeviceSync.php'), "!empty(\$site['is_mapped'])") && !preg_match("/entities_id'\]\s*(>|<=)\s*0/", (string) file_get_contents(MIST_ROOT . '/src/Device.php')) && str_contains((string) file_get_contents(MIST_ROOT . '/src/SelfCheck.php'), "'is_mapped' => 1"));
 check('connection page shows the needs-cleanup list when non-empty', str_contains($form, 'needsCleanup()') && str_contains($form, "'Needs cleanup:"));
 
 done();

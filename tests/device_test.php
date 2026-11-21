@@ -99,6 +99,7 @@ check('render() uses the single shared State::reasonLabels() (hub §4: one enum,
 $setup = (string) file_get_contents(MIST_ROOT . '/setup.php');
 check('setup.php registers the shared asset tab with Device::mappedItemtypes() (not a hardcoded list)', str_contains($setup, 'AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes())'));
 check('setup.php wires the AssetTab::HOOK to AssetSection::provide', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\AssetTab::HOOK]['mist'] = \\GlpiPlugin\\Mist\\AssetSection::class . '::provide';"));
+check('Create new asset button is hidden (with a hint) while the Mist site is unmapped', str_contains($src, 'public static function siteUsable(') && str_contains($src, "!self::siteUsable((string) \$f['site_key'], \$cid)") && str_contains($src, 'its Mist site is not mapped. Map the site in Setup first'));
 check('createAsset only for unlinked devices, wired to create_asset', str_contains($src, 'This device already has a GLPI asset') && str_contains($form, "isset(\$_POST['create_asset'])") && str_contains($src, "'name' => 'create_asset'"));
 
 done();

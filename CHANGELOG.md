@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4-rc2
+
+- Devices page: the "Create new asset" button is no longer shown while the device's Mist site is
+  not mapped (it could only be refused); a hint to map the site in Setup is shown instead.
+
 ## 0.2.4-rc1
 
 - Devices page: new "Create new asset" button for a device that has no GLPI asset yet (for

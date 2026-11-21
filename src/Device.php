@@ -89,6 +89,13 @@ class Device extends CommonDBTM
         return $rows;
     }
 
+    /** The Mist site is mapped to an entity in Setup and is still present in Mist. */
+    public static function siteUsable(string $site_key, int $connection_id): bool
+    {
+        $site = (new DbSiteStore($connection_id))->mapping()[$site_key] ?? null;
+        return $site !== null && (int) $site['entities_id'] > 0 && empty($site['is_missing']);
+    }
+
     /** @return list<string> */
     public static function mappedItemtypes(): array
     {
@@ -574,7 +581,9 @@ class Device extends CommonDBTM
             Html::closeForm();
 
             $create_type = (string) Config::itemtypeFor((string) $f['device_type']);
-            if ((int) $f['items_id'] <= 0 && $create_type !== '' && in_array($create_type, self::mappedItemtypes(), true)) {
+            if ((int) $f['items_id'] <= 0 && $create_type !== '' && in_array($create_type, self::mappedItemtypes(), true) && !self::siteUsable((string) $f['site_key'], $cid)) {
+                echo '<span class="form-hint d-block mt-2">' . __s('This device has no GLPI asset and its Mist site is not mapped. Map the site in Setup first, then an asset can be created here.', 'mist') . '</span>';
+            } elseif ((int) $f['items_id'] <= 0 && $create_type !== '' && in_array($create_type, self::mappedItemtypes(), true)) {
                 echo "<form method='post' action='" . htmlescape(self::getFormURL()) . "' class='d-flex flex-wrap align-items-center gap-2 mt-2'>";
                 echo Html::hidden('id', ['value' => (int) $ID]);
                 echo Html::submit(sprintf(__('Create new asset (%s)', 'mist'), $create_type::getTypeName(1)), ['name' => 'create_asset', 'class' => 'btn btn-success']);

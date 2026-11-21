@@ -63,9 +63,46 @@ final class Config
         return FieldCatalog::filter(is_array($decoded) ? $decoded : []);
     }
 
+    /**
+     * Device types whose empty item type falls back to the D7 default at runtime. Only the access
+     * point: an empty gateway means "not imported" and must stay that way.
+     */
+    public const FALLBACK_TYPES = ['ap'];
+
+    /** @var array<string, array{system_name: string, label: string}>|null request-scoped */
+    private static ?array $definitions = null;
+
     public static function itemtypeFor(string $device_type): string
     {
-        return in_array($device_type, ItemtypeMap::DEVICE_TYPES, true) ? self::get(ItemtypeMap::configKey($device_type)) : '';
+        if (!in_array($device_type, ItemtypeMap::DEVICE_TYPES, true)) {
+            return '';
+        }
+        $stored = self::get(ItemtypeMap::configKey($device_type));
+        if ($stored !== '' || !in_array($device_type, self::FALLBACK_TYPES, true)) {
+            return $stored;
+        }
+        if (self::$definitions === null) {
+            try {
+                self::$definitions = CustomAssets::definitions();
+            } catch (\Throwable) {
+                self::$definitions = []; // never break a page or a sync over a missing default
+            }
+        }
+        return self::resolveItemtype($stored, $device_type, self::$definitions);
+    }
+
+    /**
+     * Pure. The stored item type wins; only an empty one of a fallback type takes the D7 default
+     * from the active custom asset definitions. Nothing is written back.
+     *
+     * @param array<string, array{system_name: string, label: string}> $definitions class => row
+     */
+    public static function resolveItemtype(string $stored, string $device_type, array $definitions): string
+    {
+        if ($stored !== '' || !in_array($device_type, self::FALLBACK_TYPES, true)) {
+            return $stored;
+        }
+        return ItemtypeMap::defaults($definitions)[$device_type] ?? '';
     }
 
     public static function syncSeconds(): int

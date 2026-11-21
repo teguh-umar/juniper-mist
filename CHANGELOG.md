@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4-rc4
+
+- Asset type for Access Points: when no type is set in Setup (the install could not find the
+  Wireless custom asset at that time), the sync and the Devices page now use the default Wireless
+  asset type instead of treating the Access Point as having no type. The value is worked out at
+  run time and never saved, so a type chosen in Setup always wins. Gateways and switches are
+  unchanged: an empty gateway type still means "not imported".
+
 ## 0.2.4-rc3
 
 - Setup: a Mist site can now be mapped to the root entity. "Not mapped" is its own choice in the

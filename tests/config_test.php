@@ -45,6 +45,21 @@ check('Config has no secured keys any more', !defined(Config::class . '::SECURED
 check('hosts list stays for the connection form', in_array('api.ac2.mist.com', Config::HOSTS, true));
 check('every device type has a config key', array_diff(array_map([ItemtypeMap::class, 'configKey'], ItemtypeMap::DEVICE_TYPES), array_keys(Config::DEFAULTS)) === []);
 
+// Runtime fallback for an empty AP item type (rc4).
+$defs = [
+    'Glpi\\CustomAsset\\WirelessAsset' => ['system_name' => 'Wireless', 'label' => 'Wireless'],
+    'Glpi\\CustomAsset\\SecurityAsset' => ['system_name' => 'Security', 'label' => 'Security'],
+];
+check('fallback: empty AP takes the Wireless default', Config::resolveItemtype('', 'ap', $defs) === 'Glpi\\CustomAsset\\WirelessAsset');
+check('fallback: a stored AP type always wins', Config::resolveItemtype('NetworkEquipment', 'ap', $defs) === 'NetworkEquipment');
+check('fallback: empty AP with no Wireless definition stays empty', Config::resolveItemtype('', 'ap', []) === '');
+check('fallback: empty gateway stays empty (not imported)', Config::resolveItemtype('', 'gateway', $defs) === '');
+check('fallback: empty switch stays empty', Config::resolveItemtype('', 'switch', $defs) === '');
+check('fallback: only the AP is a fallback type', Config::FALLBACK_TYPES === ['ap']);
+$cfg_src = (string) file_get_contents(MIST_ROOT . '/src/Config.php');
+check('fallback: itemtypeFor goes through resolveItemtype and CustomAssets', str_contains($cfg_src, 'self::resolveItemtype($stored, $device_type, self::$definitions)') && str_contains($cfg_src, 'CustomAssets::definitions()'));
+check('fallback: never persisted (no set() inside itemtypeFor)', !preg_match('/function itemtypeFor.*?self::set\(/s', $cfg_src));
+
 check('catalog keys', FieldCatalog::KEYS === ['name', 'model', 'type', 'network', 'firmware', 'location']);
 check('catalog filter keeps order and drops unknown', FieldCatalog::filter(['firmware', 'bogus', 'name']) === ['name', 'firmware']);
 check('every catalog key has a label', array_keys(FieldCatalog::labels()) === FieldCatalog::KEYS);

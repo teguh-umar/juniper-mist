@@ -184,6 +184,71 @@ class Device extends CommonDBTM
     }
 
     /**
+     * Create a NEW asset for a device that has none (typically a Review row: name/IP already used,
+     * or ambiguous serial/MAC) in the asset type configured for its Mist device type, and link it
+     * (source "created"). Same guards as the sync's create path, except the name/IP clash that
+     * parked the row: creating anyway is the human decision this action represents.
+     */
+    public function createAsset(int $id): ?string
+    {
+        if (!$this->can($id, UPDATE)) {
+            return __('You cannot change this device', 'mist');
+        }
+        $f = $this->fields;
+        if ((int) $f['items_id'] > 0) {
+            return __('This device already has a GLPI asset', 'mist');
+        }
+        $itemtype = (string) Config::itemtypeFor((string) $f['device_type']);
+        if ($itemtype === '' || !in_array($itemtype, self::mappedItemtypes(), true)) {
+            return __('No GLPI asset type is mapped for this device type - set it in Setup first', 'mist');
+        }
+        $conn = (int) $f['plugin_mist_connections_id'];
+        $site = (new DbSiteStore($conn))->mapping()[(string) $f['site_key']] ?? null;
+        if ($site === null || (int) $site['entities_id'] <= 0 || !empty($site['is_missing'])) {
+            return __("This device's Mist site is not mapped - map it in Setup first", 'mist');
+        }
+        if (!Session::haveAccessToEntity((int) $site['entities_id'])) {
+            return __('You do not have access to this site\'s entity', 'mist');
+        }
+        $lookup = new DbAssetLookup([$itemtype]);
+        $serial = trim((string) $f['serial']);
+        if ($serial !== '' && $lookup->bySerial($serial) !== []) {
+            return __('The serial number matches an existing GLPI asset of that type - pin that asset instead', 'mist');
+        }
+        $mac = (string) $f['mac'];
+        if ($mac !== '' && $lookup->byMac($mac) !== []) {
+            return __('The MAC address matches an existing GLPI asset of that type - pin that asset instead', 'mist');
+        }
+
+        $gw      = new GlpiAssetGateway((int) Config::get('autoupdatesystems_id'));
+        $desired = AssetPlanner::desired($f, (int) $site['locations_id']);
+        $plan    = AssetPlanner::plan('create', $desired, null, Config::enabledFields(), Capabilities::forItemtype($itemtype), [], []);
+        try {
+            $new_id = $gw->create($itemtype, [
+                'entities_id'  => (int) $site['entities_id'],
+                'locations_id' => (int) $site['locations_id'],
+                'serial'       => (string) $f['serial'],
+                'model'        => (string) $f['model'],
+            ], $plan['write']);
+        } catch (\Throwable $e) {
+            return $e->getMessage();
+        }
+        $linked = $this->update([
+            'id'            => $id,
+            'itemtype'      => $itemtype,
+            'items_id'      => $new_id,
+            'match_source'  => State::S_CREATED,
+            'match_state'   => State::LINKED,
+            'review_reason' => '',
+            'last_error'    => '',
+        ]);
+        if (!$linked) {
+            return sprintf(__('Created %s #%d but could not link this device to it - link it manually with Pin', 'mist'), $itemtype, $new_id);
+        }
+        return null;
+    }
+
+    /**
      * Move this device to a different GLPI asset type: create a NEW asset there (writing its
      * known Mist fields through the normal create path) and relink the device to it. The asset
      * the device used to point at is never touched unless $trash_old is true: then, once the
@@ -507,6 +572,15 @@ class Device extends CommonDBTM
             }
             echo Html::submit(__('Retry at next sync', 'mist'), ['name' => 'retry', 'class' => 'btn btn-outline-secondary']);
             Html::closeForm();
+
+            $create_type = (string) Config::itemtypeFor((string) $f['device_type']);
+            if ((int) $f['items_id'] <= 0 && $create_type !== '' && in_array($create_type, self::mappedItemtypes(), true)) {
+                echo "<form method='post' action='" . htmlescape(self::getFormURL()) . "' class='d-flex flex-wrap align-items-center gap-2 mt-2'>";
+                echo Html::hidden('id', ['value' => (int) $ID]);
+                echo Html::submit(sprintf(__('Create new asset (%s)', 'mist'), $create_type::getTypeName(1)), ['name' => 'create_asset', 'class' => 'btn btn-success']);
+                echo '<span class="form-hint w-100">' . __s('This device has no GLPI asset. Creates a new one from the Mist data and links it. If an asset already exists, pin it above instead.', 'mist') . '</span>';
+                Html::closeForm();
+            }
 
             $move_types = array_values(array_diff(self::mappedItemtypes(), [(string) $f['itemtype']]));
             if ((int) $f['items_id'] > 0 && $move_types !== []) {

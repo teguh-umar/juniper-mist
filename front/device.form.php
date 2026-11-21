@@ -32,6 +32,12 @@ if (isset($_POST['retry'])) {
     Session::addMessageAfterRedirect($error === null ? __s('Sync scheduled; it runs within a minute.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
     Html::back();
 }
+if (isset($_POST['create_asset'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $error = $device->createAsset($id);
+    Session::addMessageAfterRedirect($error === null ? __s('New asset created and linked.', 'mist') : htmlescape($error), false, $error === null ? INFO : ERROR);
+    Html::back();
+}
 if (isset($_POST['move_type'])) {
     Session::checkRight(RightDefinition::CONFIG, UPDATE);
     $trash_old = !empty($_POST['move_trash_old']);

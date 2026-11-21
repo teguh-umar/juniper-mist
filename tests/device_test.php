@@ -24,14 +24,14 @@ check('site-moved signal row is labelled Entity', $entity_rows[0]['key'] === 'en
 $src = (string) file_get_contents(MIST_ROOT . '/src/Device.php');
 check('cannot create/delete/purge from the UI', str_contains($src, 'function canCreate(): bool') && str_contains($src, 'function canPurge(): bool'));
 check('pin locks the row (human correction locks, hub §4)', str_contains($src, "'is_manual'    => 1"));
-check('actions require config UPDATE', substr_count((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'Session::checkRight(RightDefinition::CONFIG, UPDATE)') === 5);
+check('actions require config UPDATE', substr_count((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), 'Session::checkRight(RightDefinition::CONFIG, UPDATE)') === 6);
 check('form page uses displayFullPageForItem with the shared sector', str_contains((string) file_get_contents(MIST_ROOT . '/front/device.form.php'), "[\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'mist', 'device']"));
 check('no count badge markup', !preg_match('/badge[^"]*"[^>]*>\s*\d/', $src));
 
 $form = (string) file_get_contents(MIST_ROOT . '/front/device.form.php');
-check('every action reports the method result (no assumed success)', substr_count($form, '$error = $device->') === 5);
+check('every action reports the method result (no assumed success)', substr_count($form, '$error = $device->') === 6);
 check('Device::canUpdate follows plugin_mist_config, not the read-only monitoring right', (bool) preg_match('/function canUpdate\(\): bool\s*\{[^}]*Session::haveRight\(RightDefinition::CONFIG, UPDATE\)/s', $src));
-check('all five actions check the ROW first (suite rule 17)', substr_count($src, '$this->can($id, UPDATE)') === 5);
+check('all six actions check the ROW first (suite rule 17)', substr_count($src, '$this->can($id, UPDATE)') === 6);
 check('pin checks the target asset right', str_contains($src, '$asset->can($items_id, UPDATE)'));
 check('pin applies the suite link-visibility rule (rule 9)', str_contains($src, 'EntityScope::assetLinkable('));
 check('apply Mist values checks the asset without the link rule', str_contains($src, '$this->assetGuard((string) $this->fields[\'itemtype\'], (int) $this->fields[\'items_id\'], false)'));
@@ -99,5 +99,6 @@ check('render() uses the single shared State::reasonLabels() (hub §4: one enum,
 $setup = (string) file_get_contents(MIST_ROOT . '/setup.php');
 check('setup.php registers the shared asset tab with Device::mappedItemtypes() (not a hardcoded list)', str_contains($setup, 'AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes())'));
 check('setup.php wires the AssetTab::HOOK to AssetSection::provide', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\AssetTab::HOOK]['mist'] = \\GlpiPlugin\\Mist\\AssetSection::class . '::provide';"));
+check('createAsset only for unlinked devices, wired to create_asset', str_contains($src, 'This device already has a GLPI asset') && str_contains($form, "isset(\$_POST['create_asset'])") && str_contains($src, "'name' => 'create_asset'"));
 
 done();

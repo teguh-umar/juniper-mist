@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4-rc1
+
+- Devices page: new "Create new asset" button for a device that has no GLPI asset yet (for
+  example one parked in Review because its name/IP is already used, or its serial/MAC was
+  ambiguous). It creates a new asset of the type mapped for that device type, in the site's
+  entity, keeps the Mist device name, and links it (source "created"). It refuses when the
+  serial or MAC matches an existing asset (pin that one instead), when the site is not mapped, or
+  when you lack access to the site's entity. A name/IP clash is deliberately not a blocker.
+
 ## 0.2.3
 
 - Devices page: "Also trash the old asset" on "Move to a different asset type" is now checked by

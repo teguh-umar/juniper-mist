@@ -13,6 +13,6 @@ $composer = json_decode((string) file_get_contents(MIST_ROOT . '/composer.json')
 check('composer.json is valid JSON', is_array($composer), json_last_error_msg());
 check('PSR-4 maps GlpiPlugin\\Mist\\ to src/', ($composer['autoload']['psr-4']['GlpiPlugin\\Mist\\'] ?? null) === 'src/');
 
-check('release version is 0.2.3', PLUGIN_MIST_VERSION === '0.2.3');
+check('release version is 0.2.4-rc1', PLUGIN_MIST_VERSION === '0.2.4-rc1');
 
 done();

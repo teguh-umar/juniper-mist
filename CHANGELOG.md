@@ -1,36 +1,27 @@
 # Changelog
 
-## 0.2.4-rc4
-
-- Asset type for Access Points: when no type is set in Setup (the install could not find the
-  Wireless custom asset at that time), the sync and the Devices page now use the default Wireless
-  asset type instead of treating the Access Point as having no type. The value is worked out at
-  run time and never saved, so a type chosen in Setup always wins. Gateways and switches are
-  unchanged: an empty gateway type still means "not imported".
-
-## 0.2.4-rc3
-
-- Setup: a Mist site can now be mapped to the root entity. "Not mapped" is its own choice in the
-  Entity dropdown (previously entity 0 meant "not mapped", so root could never be chosen). Devices
-  of a site mapped to root get their assets, and their device row, in the root entity. Root is
-  offered only when the connection is owned by the root entity (the connection's scope), and only
-  to users with access to it.
-- Upgrade: `glpi_plugin_mist_sites` gains an `is_mapped` flag; sites already mapped to an entity
-  keep their mapping, sites with no entity stay unmapped.
-
-## 0.2.4-rc2
-
-- Devices page: the "Create new asset" button is no longer shown while the device's Mist site is
-  not mapped (it could only be refused); a hint to map the site in Setup is shown instead.
-
-## 0.2.4-rc1
+## 0.2.4
 
 - Devices page: new "Create new asset" button for a device that has no GLPI asset yet (for
   example one parked in Review because its name/IP is already used, or its serial/MAC was
   ambiguous). It creates a new asset of the type mapped for that device type, in the site's
   entity, keeps the Mist device name, and links it (source "created"). It refuses when the
   serial or MAC matches an existing asset (pin that one instead), when the site is not mapped, or
-  when you lack access to the site's entity. A name/IP clash is deliberately not a blocker.
+  when you lack access to the site's entity. A name/IP clash is deliberately not a blocker. While
+  the device's Mist site is not mapped the button is not shown; a hint to map the site in Setup
+  is shown instead.
+- Setup: a Mist site can now be mapped to the root entity. "Not mapped" is its own choice in the
+  Entity dropdown (previously entity 0 meant "not mapped", so root could never be chosen). Devices
+  of a site mapped to root get their assets, and their device row, in the root entity. Root is
+  offered only when the connection is owned by the root entity (the connection's scope), and only
+  to users with access to it.
+- Asset type for Access Points: when no type is set in Setup (the install could not find the
+  Wireless custom asset at that time), the sync and the Devices page now use the default Wireless
+  asset type instead of treating the Access Point as having no type. The value is worked out at
+  run time and never saved, so a type chosen in Setup always wins. Gateways and switches are
+  unchanged: an empty gateway type still means "not imported".
+- Upgrade: `glpi_plugin_mist_sites` gains an `is_mapped` flag; sites already mapped to an entity
+  keep their mapping, sites with no entity stay unmapped.
 
 ## 0.2.3
 

@@ -1,7 +1,17 @@
 # Changelog
 
-## 0.3.0-rc1
+## 0.3.0-rc2
 
+- Menu: new "Licences" entry under Juniper Mist (also a third tab in the mist page navigation). It shows the same
+  tables as the Licences tab of a connection, one section per Mist connection you can see (your entities only).
+  It needs the Mist monitoring right (read), like Devices. Log out and in once to see the new menu entry.
+- Dashboard: two cards in the group "Juniper Mist", each a big number that opens the Licences page. "Licence types with
+  a problem" counts the types that are short, fully expired or expire within 30 days (green at 0, red otherwise).
+  "Days to next licence expiry" shows the days to the nearest expiry of an active subscription (green above 90 days,
+  yellow up to 90, red at 30 or less). A card is grey, with a tooltip, when there is no licence data yet or no
+  subscription with an end date, and shows 0 grey without a link when you lack the monitoring right. The tooltip gives
+  the date of the licence data. Licence data refreshes with the device sync, so "in use" can be as old as one sync
+  interval; the days to expiry are always computed from the stored end dates.
 - Connection page: new read-only "Licences" panel. It shows, per licence type (Wi-Fi AP, Marvis AP,
   switch 12/24-port, Marvis switch), the licences in use, the licences owned (active subscriptions
   only), the gap and the next expiry. A row turns yellow when the next expiry is within 90 days and

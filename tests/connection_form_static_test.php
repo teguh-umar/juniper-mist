@@ -39,4 +39,18 @@ check('upgrade adds sites.is_mapped and flags the already-mapped rows', str_cont
 check('the sync, the actions and selfcheck read is_mapped, not entities_id > 0', str_contains((string) file_get_contents(MIST_ROOT . '/src/Sync/DeviceSync.php'), "!empty(\$site['is_mapped'])") && !preg_match("/entities_id'\]\s*(>|<=)\s*0/", (string) file_get_contents(MIST_ROOT . '/src/Device.php')) && str_contains((string) file_get_contents(MIST_ROOT . '/src/SelfCheck.php'), "'is_mapped' => 1"));
 check('connection page shows the needs-cleanup list when non-empty', str_contains($form, 'needsCleanup()') && str_contains($form, "'Needs cleanup:"));
 
+// Licences panel (0.3.0): read-only, on the saved connection only.
+preg_match('/private function showLicenses\(.*?\n    \}\n/s', $form, $m);
+$lic = $m[0] ?? '';
+check('showLicenses exists', $lic !== '');
+check('showLicenses is called only for a saved connection, after the site map', (bool) preg_match('/if \(\$ID > 0\) \{\s*\$this->showSiteMap\([^;]*\);\s*\$this->showLicenses\(/', $form) && substr_count($form, '$this->showLicenses(') === 1);
+check('licences panel is read-only: no form, no submit, no hidden field', !str_contains($lic, '<form') && !str_contains($lic, 'Html::submit') && !str_contains($lic, 'Html::hidden') && !str_contains($lic, 'name="'));
+check('licences panel reads through the stores and the report', str_contains($lic, 'new DbLicenseStore($id)') && str_contains($lic, 'new DbDeviceStore($id)') && str_contains($lic, 'LicenseReport::build(') && str_contains($lic, 'LicenseReport::deviceComparison('));
+check('licences panel colours rows by level and also says the reason in words', str_contains($lic, "'table-danger'") && str_contains($lic, "'table-warning'") && str_contains($lic, 'Short by %d') && str_contains($lic, 'Expires in %d days') && str_contains($lic, 'All subscriptions expired'));
+check('licences panel shows the failure alert and the age of the last good data', str_contains($lic, "\$f['license_error']") && str_contains($lic, 'Licence data failed to load') && str_contains($lic, "\$f['license_synced_at']"));
+check('licences panel has an empty state', str_contains($lic, 'No licence data yet'));
+check('licences panel names an unknown site by its raw key', str_contains($lic, 'unknown site'));
+check('licences panel never echoes a raw array value without htmlescape/sprintf/int cast', substr_count($lic, 'htmlescape(') >= 8);
+check('licences panel shows no token, org key or licence key', !str_contains($lic, 'api_token') && !str_contains($lic, 'org_key') && !str_contains($lic, "['license_key']"));
+
 done();

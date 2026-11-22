@@ -5,6 +5,7 @@ namespace GlpiPlugin\Mist;
 use CommonDBTM;
 use GLPIKey;
 use GlpiPlugin\Mist\Sync\DbDeviceStore;
+use GlpiPlugin\Mist\Sync\DbLicenseStore;
 use GlpiPlugin\Mist\Sync\DbSiteStore;
 use Html;
 use Session;
@@ -229,9 +230,103 @@ class Connection extends CommonDBTM
 
         if ($ID > 0) {
             $this->showSiteMap($ID, (int) $f['entities_id'], $canedit);
+            $this->showLicenses($ID, $f);
         }
         echo '</div></div>';
         return true;
+    }
+
+    /** @param array<string, mixed> $f the connection row */
+    private function showLicenses(int $id, array $f): void
+    {
+        $now    = time();
+        $store  = new DbLicenseStore($id);
+        $subs   = $store->subscriptions();
+        $used   = $store->orgUsed();
+        $sites  = $store->siteRows();
+        $synced = (string) ($f['license_synced_at'] ?? '');
+        $day    = static fn (int $ts): string => htmlescape(Html::convDate(date('Y-m-d', $ts)));
+
+        echo '<h3 class="mt-4">' . __s('Licences', 'mist') . '</h3>';
+        if ((string) ($f['license_error'] ?? '') !== '') {
+            echo '<div class="alert alert-warning">' . __s('Licence data failed to load', 'mist') . ': ' . htmlescape((string) $f['license_error'])
+                . ' · ' . ($synced !== '' ? htmlescape(sprintf(__('showing the data of %s', 'mist'), $synced)) : __s('no earlier data', 'mist')) . '</div>';
+        }
+        if ($subs === [] && $used === []) {
+            echo '<div class="text-muted">' . __s('No licence data yet - run a sync.', 'mist') . '</div>';
+            return;
+        }
+        if ($synced !== '') {
+            echo '<div class="form-hint mb-2">' . htmlescape(sprintf(__('Licence data of %s', 'mist'), $synced)) . '</div>';
+        }
+
+        $report = LicenseReport::build($subs, $used, $now);
+        if ($report['rows'] === []) {
+            echo '<div class="text-muted mb-2">' . __s('No active licence.', 'mist') . '</div>';
+        } else {
+            echo '<table class="table table-sm"><tr><th>' . __s('Licence type', 'mist') . '</th><th>' . __s('Used', 'mist') . '</th><th>' . __s('Owned', 'mist')
+                . '</th><th>' . __s('Gap', 'mist') . '</th><th>' . __s('Next expiry', 'mist') . '</th><th>' . __s('Status', 'mist') . '</th></tr>';
+            foreach ($report['rows'] as $row) {
+                $class  = ['danger' => 'table-danger', 'warn' => 'table-warning'][$row['level']] ?? '';
+                $status = match ($row['reason']) {
+                    'short'    => sprintf(__('Short by %d', 'mist'), -$row['gap']),
+                    'expired'  => __('All subscriptions expired', 'mist'),
+                    'expiring' => sprintf(__('Expires in %d days', 'mist'), (int) $row['days_left']),
+                    default    => __('OK', 'mist'),
+                };
+                echo '<tr class="' . $class . '"><td>' . htmlescape($row['label']) . ' <span class="text-muted">(' . htmlescape($row['type']) . ')</span></td><td>' . (int) $row['used']
+                    . '</td><td>' . (int) $row['owned'] . '</td><td>' . htmlescape(sprintf('%+d', $row['gap'])) . '</td><td>'
+                    . ($row['next_end'] === null ? '-' : $day((int) $row['next_end']) . ' (' . (int) $row['next_end_qty'] . ')')
+                    . '</td><td>' . htmlescape($status) . '</td></tr>';
+            }
+            echo '</table>';
+        }
+
+        $names = ['Access points' => __('Access points', 'mist'), 'Switches' => __('Switches', 'mist')];
+        echo '<h4 class="mt-3">' . __s('Devices in Mist against licences in use', 'mist') . '</h4>';
+        echo '<table class="table table-sm"><tr><th></th><th>' . __s('Devices', 'mist') . '</th><th>' . __s('Licences in use', 'mist') . '</th><th>' . __s('Difference', 'mist') . '</th></tr>';
+        foreach (LicenseReport::deviceComparison((new DbDeviceStore($id))->countsByType(), $used) as $c) {
+            echo '<tr><td>' . htmlescape($names[$c['label']] ?? $c['label']) . '</td><td>' . (int) $c['devices'] . '</td><td>' . (int) $c['licensed'] . '</td><td>' . htmlescape(sprintf('%+d', $c['diff'])) . '</td></tr>';
+        }
+        echo '</table>';
+
+        $active = array_values(array_filter($subs, static fn (array $s): bool => $s['end_time'] === null || $s['end_time'] >= $now));
+        $table  = static function (array $rows, bool $with_days) use ($day, $now): void {
+            echo '<table class="table table-sm"><tr><th>' . __s('Licence type', 'mist') . '</th><th>' . __s('Subscription', 'mist') . '</th><th>' . __s('Quantity', 'mist')
+                . '</th><th>' . __s('Start', 'mist') . '</th><th>' . __s('End', 'mist') . '</th>' . ($with_days ? '<th>' . __s('Days left', 'mist') . '</th>' : '') . '</tr>';
+            foreach ($rows as $s) {
+                $end = $s['end_time'];
+                echo '<tr><td>' . htmlescape(LicenseReport::typeLabel((string) $s['type'])) . '</td><td>' . htmlescape((string) $s['subscription_id']) . '</td><td>' . (int) $s['quantity']
+                    . '</td><td>' . ($s['start_time'] === null ? '-' : $day((int) $s['start_time'])) . '</td><td>' . ($end === null ? __s('no end date', 'mist') : $day((int) $end)) . '</td>'
+                    . ($with_days ? '<td>' . ($end === null ? '-' : (int) intdiv((int) $end - $now, 86400)) . '</td>' : '') . '</tr>';
+            }
+            echo '</table>';
+        };
+        if ($active !== []) {
+            echo '<h4 class="mt-3">' . __s('Active subscriptions', 'mist') . '</h4>';
+            $table($active, true);
+        }
+        if ($report['expired'] !== []) {
+            echo '<h4 class="mt-3 text-muted">' . __s('Expired subscriptions', 'mist') . '</h4>';
+            $table($report['expired'], false);
+        }
+
+        if ($sites !== []) {
+            echo '<h4 class="mt-3">' . __s('Licence usage per site', 'mist') . '</h4>';
+            echo '<table class="table table-sm"><tr><th>' . __s('Mist site', 'mist') . '</th><th>' . __s('Entity') . '</th><th>' . __s('Access points', 'mist') . '</th><th>'
+                . __s('Switches', 'mist') . '</th><th>' . __s('Devices', 'mist') . '</th><th>' . __s('Licences in use', 'mist') . '</th></tr>';
+            foreach ($sites as $site) {
+                $name   = $site['name'] !== '' ? htmlescape($site['name']) : htmlescape($site['site_key']) . ' <span class="text-warning">(' . __s('unknown site', 'mist') . ')</span>';
+                $entity = $site['entities_id'] === null ? '-' : htmlescape((string) \Dropdown::getDropdownName('glpi_entities', (int) $site['entities_id']));
+                $parts  = [];
+                foreach ($site['usages'] as $type => $n) {
+                    $parts[] = htmlescape(LicenseReport::typeLabel((string) $type)) . ' ' . (int) $n;
+                }
+                echo '<tr><td>' . $name . '</td><td>' . $entity . '</td><td>' . (int) $site['num_aps'] . '</td><td>' . (int) $site['num_switches'] . '</td><td>' . (int) $site['num_devices']
+                    . '</td><td>' . ($parts === [] ? '-' : implode(' · ', $parts)) . '</td></tr>';
+            }
+            echo '</table>';
+        }
     }
 
     private function showSiteMap(int $id, int $owner_entity, bool $canedit): void

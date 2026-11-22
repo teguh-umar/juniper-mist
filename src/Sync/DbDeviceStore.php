@@ -72,6 +72,18 @@ final class DbDeviceStore implements DeviceStore
         return $out;
     }
 
+    /** @return array<string, int> device_type => devices Mist still reports (rows not marked missing) */
+    public function countsByType(): array
+    {
+        global $DB;
+
+        $out = [];
+        foreach ($DB->request(['SELECT' => ['device_type', 'COUNT' => '* AS n'], 'FROM' => self::TABLE, 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id, 'is_missing' => 0], 'GROUPBY' => 'device_type']) as $row) {
+            $out[(string) $row['device_type']] = (int) $row['n'];
+        }
+        return $out;
+    }
+
     /**
      * Devices whose "Move to a different asset type" left the old asset in place (the admin did
      * not tick "also trash it"), and that old asset is STILL live (not trashed or purged by

@@ -99,7 +99,7 @@ class Connection extends CommonDBTM
     {
         global $DB;
 
-        foreach (['glpi_plugin_mist_devices', 'glpi_plugin_mist_sites'] as $table) {
+        foreach (['glpi_plugin_mist_devices', 'glpi_plugin_mist_sites', 'glpi_plugin_mist_licenses', 'glpi_plugin_mist_license_usage'] as $table) {
             $DB->delete($table, ['plugin_mist_connections_id' => $this->getID()]);
         }
     }

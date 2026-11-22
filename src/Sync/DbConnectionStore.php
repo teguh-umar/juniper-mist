@@ -7,7 +7,7 @@ final class DbConnectionStore
     public const TABLE = 'glpi_plugin_mist_connections';
 
     /** Columns DeviceSync and Test connection may write; never the token, entity or host. */
-    private const STATUS_COLUMNS = ['org_key', 'org_name', 'token_roles', 'last_sync_at', 'last_sync_status', 'last_sync_counts'];
+    private const STATUS_COLUMNS = ['org_key', 'org_name', 'token_roles', 'last_sync_at', 'last_sync_status', 'last_sync_counts', 'license_synced_at', 'license_error'];
 
     /** Cron: every active connection, whatever its entity (hub §4: cron is never entity-restricted). @return list<array<string, mixed>> */
     public function active(): array

@@ -62,4 +62,24 @@ check('devices.entities_id is indexed', str_contains($src, 'KEY `entities_id` (`
 check('upgrade adds entities_id to an existing devices table', str_contains($src, 'ALTER TABLE') && str_contains($src, 'function plugin_mist_upgrade_schema'));
 check('upgrade adds prior_itemtype/prior_items_id for the needs-cleanup indicator', str_contains($src, "ADD `prior_itemtype`") && str_contains($src, "ADD `prior_items_id`"));
 
+
+// Licences (0.3.0): two per-connection tables and two status columns on the connection.
+check('install creates the licences table', in_array('glpi_plugin_mist_licenses', $names, true));
+check('install creates the licence usage table', in_array('glpi_plugin_mist_license_usage', $names, true));
+$lic = $cols_of['glpi_plugin_mist_licenses'] ?? [];
+foreach (['plugin_mist_connections_id', 'license_key', 'subscription_key', 'type', 'quantity', 'remaining_quantity', 'start_time', 'end_time'] as $c) {
+    check("licenses.{$c} exists", isset($lic[$c]));
+}
+check('licenses.start_time/end_time are TIMESTAMP', isset($lic['start_time'], $lic['end_time']) && stripos($lic['start_time'], 'TIMESTAMP') === 0 && stripos($lic['end_time'], 'TIMESTAMP') === 0);
+$use = $cols_of['glpi_plugin_mist_license_usage'] ?? [];
+foreach (['plugin_mist_connections_id', 'scope', 'site_key', 'license_type', 'used', 'num_devices', 'num_aps', 'num_switches'] as $c) {
+    check("license_usage.{$c} exists", isset($use[$c]));
+}
+check('licence tables are indexed by connection', substr_count($src, 'KEY `plugin_mist_connections_id` (`plugin_mist_connections_id`)') >= 2);
+check('connections.license_synced_at/license_error exist', isset($conns['license_synced_at'], $conns['license_error']) && stripos($conns['license_synced_at'], 'TIMESTAMP') === 0);
+check('upgrade guards both licence columns with fieldExists', (bool) preg_match('/fieldExists\(\$conns?, \'license_synced_at\'\)/', $src) && (bool) preg_match('/fieldExists\(\$conns?, \'license_error\'\)/', $src));
+check('uninstall drops both licence tables', str_contains($un, 'glpi_plugin_mist_licenses') && str_contains($un, 'glpi_plugin_mist_license_usage'));
+$conn_src = (string) file_get_contents(MIST_ROOT . '/src/Connection.php');
+check('purging a connection also drops its licence rows', (bool) preg_match('/function cleanDBonPurge\(\).*?glpi_plugin_mist_licenses.*?glpi_plugin_mist_license_usage/s', $conn_src));
+
 done();

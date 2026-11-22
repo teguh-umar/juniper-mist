@@ -33,6 +33,8 @@ function plugin_mist_install()
             `last_sync_at` TIMESTAMP NULL DEFAULT NULL,
             `last_sync_status` VARCHAR(1000) NOT NULL DEFAULT '',
             `last_sync_counts` TEXT NULL,
+            `license_synced_at` TIMESTAMP NULL DEFAULT NULL,
+            `license_error` TEXT NULL,
             `date_creation` TIMESTAMP NULL DEFAULT NULL,
             `date_mod` TIMESTAMP NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
@@ -109,6 +111,42 @@ function plugin_mist_install()
             KEY `match_state` (`match_state`),
             KEY `entities_id` (`entities_id`),
             KEY `site_key` (`site_key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=$charset COLLATE=$collation");
+    }
+
+    // Licences (0.3.0): subscriptions, and usage. A usage row with license_type '' carries a site's
+    // device counts; scope 'org' rows are the organisation totals (site_key '').
+    $table = 'glpi_plugin_mist_licenses';
+    if (!$DB->tableExists($table)) {
+        $DB->doQuery("CREATE TABLE `$table` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `license_key` VARCHAR(64) NOT NULL DEFAULT '',
+            `subscription_key` VARCHAR(64) NOT NULL DEFAULT '',
+            `type` VARCHAR(32) NOT NULL DEFAULT '',
+            `quantity` INT UNSIGNED NOT NULL DEFAULT 0,
+            `remaining_quantity` INT UNSIGNED NOT NULL DEFAULT 0,
+            `start_time` TIMESTAMP NULL DEFAULT NULL,
+            `end_time` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `plugin_mist_connections_id` (`plugin_mist_connections_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=$charset COLLATE=$collation");
+    }
+
+    $table = 'glpi_plugin_mist_license_usage';
+    if (!$DB->tableExists($table)) {
+        $DB->doQuery("CREATE TABLE `$table` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `plugin_mist_connections_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `scope` VARCHAR(8) NOT NULL DEFAULT 'org',
+            `site_key` VARCHAR(64) NOT NULL DEFAULT '',
+            `license_type` VARCHAR(32) NOT NULL DEFAULT '',
+            `used` INT UNSIGNED NOT NULL DEFAULT 0,
+            `num_devices` INT UNSIGNED NOT NULL DEFAULT 0,
+            `num_aps` INT UNSIGNED NOT NULL DEFAULT 0,
+            `num_switches` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            KEY `plugin_mist_connections_id` (`plugin_mist_connections_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=$charset COLLATE=$collation");
     }
 
@@ -198,5 +236,13 @@ function plugin_mist_upgrade_schema(): void
 
     if ($DB->tableExists($devices) && !$DB->fieldExists($devices, 'prior_itemtype')) {
         $DB->doQuery("ALTER TABLE `$devices` ADD `prior_itemtype` VARCHAR(255) NOT NULL DEFAULT '' AFTER `items_id`, ADD `prior_items_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `prior_itemtype`");
+    }
+
+    $conns = 'glpi_plugin_mist_connections';
+    if ($DB->tableExists($conns) && !$DB->fieldExists($conns, 'license_synced_at')) {
+        $DB->doQuery("ALTER TABLE `$conns` ADD `license_synced_at` TIMESTAMP NULL DEFAULT NULL AFTER `last_sync_counts`");
+    }
+    if ($DB->tableExists($conns) && !$DB->fieldExists($conns, 'license_error')) {
+        $DB->doQuery("ALTER TABLE `$conns` ADD `license_error` TEXT NULL AFTER `license_synced_at`");
     }
 }

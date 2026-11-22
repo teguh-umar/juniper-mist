@@ -21,4 +21,16 @@ check('needsCleanup only reports a still-live old asset (checks is_deleted)', st
 check('needsCleanup skips a device re-linked back to its own prior asset', str_contains($devs, "(string) \$row['itemtype'] === (string) \$row['prior_itemtype'] && (int) \$row['items_id'] === (int) \$row['prior_items_id']"));
 check('needsCleanup scopes to this connection', (bool) preg_match('/function needsCleanup\(\): array\s*\{.*?plugin_mist_connections_id.*?\$this->connection_id/s', $devs));
 
+
+// Licences (0.3.0).
+$lic_src = (string) @file_get_contents(MIST_ROOT . '/src/Sync/DbLicenseStore.php');
+check('licence store takes the connection id', str_contains($lic_src, 'public function __construct(private int $connection_id)'));
+check('every licence query is scoped to the connection', substr_count($lic_src, 'plugin_mist_connections_id') >= 5);
+check('replaceAll runs in a transaction and rolls back on failure', str_contains($lic_src, 'beginTransaction()') && str_contains($lic_src, 'rollBack()') && str_contains($lic_src, 'commit()') && str_contains($lic_src, 'throw $e'));
+check('replaceAll deletes this connection only', (bool) preg_match('/delete\(self::LICENSES, \[\'plugin_mist_connections_id\' => \$this->connection_id\]\)/', $lic_src));
+check('siteRows joins sites on the same connection', (bool) preg_match('/glpi_plugin_mist_sites.*?plugin_mist_connections_id/s', $lic_src));
+check('device counts by type are scoped and skip missing devices', (bool) preg_match('/function countsByType\(\): array.*?plugin_mist_connections_id.*?\$this->connection_id.*?is_missing/s', $devs));
+$cstore = (string) file_get_contents(MIST_ROOT . '/src/Sync/DbConnectionStore.php');
+check('status columns include the licence status', str_contains($cstore, "'license_synced_at'") && str_contains($cstore, "'license_error'"));
+
 done();

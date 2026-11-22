@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0-rc1
+
+- Connection page: new read-only "Licences" panel. It shows, per licence type (Wi-Fi AP, Marvis AP,
+  switch 12/24-port, Marvis switch), the licences in use, the licences owned (active subscriptions
+  only), the gap and the next expiry. A row turns yellow when the next expiry is within 90 days and
+  red within 30 days, when more licences are in use than owned, or when every subscription of a
+  type has expired; the reason is also written in words. Below it: the devices Mist reports against
+  the licences in use (access points, switches), the active and the expired subscriptions with
+  their days left, and the licence usage of each Mist site with its mapped entity.
+- Sync: after the device sync, the plugin makes two more read-only calls to Mist
+  (`/licenses` and `/licenses/usages`) and replaces the stored licence data of that connection in
+  one transaction, only when both calls succeeded. A licence failure never changes the device sync:
+  it is shown on the panel ("Licence data failed to load", with the age of the data still shown)
+  and logged in files/_log/mist.log. The Mist API token needs no new permission beyond the read
+  access it already has to the organisation.
+- Upgrade: two new tables (`glpi_plugin_mist_licenses`, `glpi_plugin_mist_license_usage`) and two
+  new columns on `glpi_plugin_mist_connections` (`license_synced_at`, `license_error`). Nothing
+  existing is changed. Purging a connection also deletes its licence rows; uninstall drops the tables.
+
 ## 0.2.4
 
 - Devices page: new "Create new asset" button for a device that has no GLPI asset yet (for

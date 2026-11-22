@@ -7,7 +7,7 @@
  * @license GPL-3.0-or-later
  */
 
-define('PLUGIN_MIST_VERSION', '0.2.4');
+define('PLUGIN_MIST_VERSION', '0.3.0-rc1');
 define('PLUGIN_MIST_MIN_GLPI', '11.0.0');
 define('PLUGIN_MIST_MAX_GLPI', '11.99.99');
 

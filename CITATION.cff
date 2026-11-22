@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you reuse this software, please cite it as below."
+title: "Juniper Mist"
+type: software
+abstract: "Juniper Mist access points, switches and gateways in GLPI: device sync, site-to-entity mapping, asset creation and linking, licences."
+authors:
+  - given-names: Teguh
+    family-names: DHAMAR
+repository-code: "https://github.com/teguh-umar/juniper-mist"
+license: GPL-3.0-or-later
+version: "0.3.1"
+date-released: "2026-11-22"
+keywords:
+  - glpi
+  - glpi-plugin
+  - juniper-mist
+  - wireless
+  - network

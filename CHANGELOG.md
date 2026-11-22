@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1-rc1
+## 0.3.1
 
 - Licences panel: the time of the licence data is shown in your date format together with how old it is, and a
   note appears when the last device sync failed (the licence read comes after it, so the data was not refreshed).

@@ -33,4 +33,9 @@ check('Connection search options include an entity column', str_contains((string
 
 check('Menu has the Licences page constant', str_contains($menu, "const LICENSE_PAGE = '/plugins/mist/front/license.php'"));
 
+check('entry has the license option with the page, title and icon', str_contains($menu, "'license' => [") && str_contains($menu, "'page'           => self::LICENSE_PAGE") && str_contains($menu, "__('Licences', 'mist')") && str_contains($menu, "'ti ti-license'"));
+check('license option comes after the connection option', strpos($menu, "'license' => [") > strpos($menu, "'connection' => ["));
+$lic_page = (string) @file_get_contents(MIST_ROOT . '/front/license.php');
+check('front/license.php uses the shared sector and shows the sub-nav', str_contains($lic_page, '\GlpiPlugin\Pgnsuite\Menu::SECTOR') && str_contains($lic_page, "'mist', 'license'") && str_contains($lic_page, "Menu::renderSubNav('mist', 'license')"));
+
 done();

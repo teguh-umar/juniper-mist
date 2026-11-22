@@ -39,6 +39,12 @@ class Menu
                     'links'          => ['search' => Connection::getSearchURL(false)],
                     'lists_itemtype' => Connection::class,
                 ],
+                'license' => [
+                    'title'          => __('Licences', 'mist'),
+                    'page'           => self::LICENSE_PAGE,
+                    'icon'           => 'ti ti-license',
+                    'links'          => [],
+                ],
             ],
         ];
     }

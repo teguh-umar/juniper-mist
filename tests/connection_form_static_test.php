@@ -40,10 +40,12 @@ check('the sync, the actions and selfcheck read is_mapped, not entities_id > 0',
 check('connection page shows the needs-cleanup list when non-empty', str_contains($form, 'needsCleanup()') && str_contains($form, "'Needs cleanup:"));
 
 // Licences panel (0.3.0): read-only, on the saved connection only.
-preg_match('/private function showLicenses\(.*?\n    \}\n/s', $form, $m);
+// The body lives in LicensePanel::render (shared with the Licences menu page).
+$panel = (string) @file_get_contents(MIST_ROOT . '/src/LicensePanel.php');
+preg_match('/public static function render\(.*?\n    \}\n/s', $panel, $m);
 $lic = $m[0] ?? '';
-check('showLicenses exists', $lic !== '');
-check('showLicenses is called only from showTabs, after the site map', (bool) preg_match('/private function showTabs\(.*?\$this->showSiteMap\(.*?\$this->showLicenses\(/s', $form) && substr_count($form, '$this->showLicenses(') === 1 && substr_count($form, '$this->showSiteMap(') === 1);
+check('LicensePanel::render exists', $lic !== '');
+check('showTabs calls LicensePanel::render once, after the site map, and Connection no longer has showLicenses', (bool) preg_match('/private function showTabs\(.*?\$this->showSiteMap\(.*?LicensePanel::render\(/s', $form) && substr_count($form, 'LicensePanel::render(') === 1 && substr_count($form, '$this->showSiteMap(') === 1 && !str_contains($form, 'function showLicenses'));
 check('licences panel is read-only: no form, no submit, no hidden field', !str_contains($lic, '<form') && !str_contains($lic, 'Html::submit') && !str_contains($lic, 'Html::hidden') && !str_contains($lic, 'name="'));
 check('licences panel reads through the stores and the report', str_contains($lic, 'new DbLicenseStore($id)') && str_contains($lic, 'new DbDeviceStore($id)') && str_contains($lic, 'LicenseReport::build(') && str_contains($lic, 'LicenseReport::deviceComparison('));
 check('licences panel colours rows by level and also says the reason in words', str_contains($lic, "'table-danger'") && str_contains($lic, "'table-warning'") && str_contains($lic, 'Short by %d') && str_contains($lic, 'Expires in %d days') && str_contains($lic, 'All subscriptions expired'));

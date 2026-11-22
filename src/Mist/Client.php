@@ -194,6 +194,9 @@ final class Client implements MistSource, LicenseSource
 
     private function redact(string $text): string
     {
+        if ($this->org_key !== '') {
+            $text = str_replace([rawurlencode($this->org_key), $this->org_key], '{org}', $text);
+        }
         return $this->token === '' ? $text : str_replace($this->token, '***', $text);
     }
 

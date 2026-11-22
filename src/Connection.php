@@ -252,8 +252,13 @@ class Connection extends CommonDBTM
             echo '<div class="alert alert-warning">' . __s('Licence data failed to load', 'mist') . ': ' . htmlescape((string) $f['license_error'])
                 . ' · ' . ($synced !== '' ? htmlescape(sprintf(__('showing the data of %s', 'mist'), $synced)) : __s('no earlier data', 'mist')) . '</div>';
         }
-        if ($subs === [] && $used === []) {
+        $state = LicenseReport::emptyState($subs !== [] || $used !== [], $synced);
+        if ($state === 'none') {
             echo '<div class="text-muted">' . __s('No licence data yet - run a sync.', 'mist') . '</div>';
+            return;
+        }
+        if ($state === 'no_active') {
+            echo '<div class="text-muted">' . __s('No active licence.', 'mist') . ' ' . htmlescape(sprintf(__('Licence data of %s', 'mist'), $synced)) . '</div>';
             return;
         }
         if ($synced !== '') {
@@ -276,7 +281,7 @@ class Connection extends CommonDBTM
                 };
                 echo '<tr class="' . $class . '"><td>' . htmlescape($row['label']) . ' <span class="text-muted">(' . htmlescape($row['type']) . ')</span></td><td>' . (int) $row['used']
                     . '</td><td>' . (int) $row['owned'] . '</td><td>' . htmlescape(sprintf('%+d', $row['gap'])) . '</td><td>'
-                    . ($row['next_end'] === null ? '-' : $day((int) $row['next_end']) . ' (' . (int) $row['next_end_qty'] . ')')
+                    . ($row['next_end'] === null ? '-' : $day((int) $row['next_end']) . ' · ' . htmlescape(sprintf(__('%d days', 'mist'), (int) $row['days_left'])) . ' (' . htmlescape(sprintf(__('%d licences', 'mist'), (int) $row['next_end_qty'])) . ')')
                     . '</td><td>' . htmlescape($status) . '</td></tr>';
             }
             echo '</table>';
@@ -317,7 +322,7 @@ class Connection extends CommonDBTM
                 . __s('Switches', 'mist') . '</th><th>' . __s('Devices', 'mist') . '</th><th>' . __s('Licences in use', 'mist') . '</th></tr>';
             foreach ($sites as $site) {
                 $name   = $site['name'] !== '' ? htmlescape($site['name']) : htmlescape($site['site_key']) . ' <span class="text-warning">(' . __s('unknown site', 'mist') . ')</span>';
-                $entity = $site['entities_id'] === null ? '-' : htmlescape((string) \Dropdown::getDropdownName('glpi_entities', (int) $site['entities_id']));
+                $entity = $site['name'] === '' ? '-' : ($site['entities_id'] === null ? '<span class="text-warning">' . __s('not mapped', 'mist') . '</span>' : htmlescape((string) \Dropdown::getDropdownName('glpi_entities', (int) $site['entities_id'])));
                 $parts  = [];
                 foreach ($site['usages'] as $type => $n) {
                     $parts[] = htmlescape(LicenseReport::typeLabel((string) $type)) . ' ' . (int) $n;

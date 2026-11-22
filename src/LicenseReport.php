@@ -20,6 +20,18 @@ final class LicenseReport
         'SUB-SVNA' => 'Marvis switch',
     ];
 
+    /**
+     * What the panel says when it has nothing to table: 'none' = never synced, 'no_active' = synced fine
+     * and the organisation has no licence at all, 'data' = something to show.
+     */
+    public static function emptyState(bool $has_data, string $synced_at): string
+    {
+        if ($has_data) {
+            return 'data';
+        }
+        return $synced_at === '' ? 'none' : 'no_active';
+    }
+
     public static function typeLabel(string $type): string
     {
         return self::LABELS[$type] ?? $type;

@@ -70,4 +70,10 @@ check('device comparison: no gateway row', count($cmp) === 2);
 $cmp = LicenseReport::deviceComparison([], []);
 check('device comparison: empty input is zeros', $cmp[0]['diff'] === 0 && $cmp[1]['diff'] === 0);
 
+
+// Empty states of the panel (review finding: an org with no subscriptions must not say "run a sync").
+check('empty state: never synced and no data', LicenseReport::emptyState(false, '') === 'none');
+check('empty state: synced fine but the org has no licence at all', LicenseReport::emptyState(false, '2026-11-22 10:00:00') === 'no_active');
+check('empty state: data present', LicenseReport::emptyState(true, '2026-11-22 10:00:00') === 'data' && LicenseReport::emptyState(true, '') === 'data');
+
 done();

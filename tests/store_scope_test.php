@@ -33,4 +33,13 @@ check('device counts by type are scoped and skip missing devices', (bool) preg_m
 $cstore = (string) file_get_contents(MIST_ROOT . '/src/Sync/DbConnectionStore.php');
 check('status columns include the licence status', str_contains($cstore, "'license_synced_at'") && str_contains($cstore, "'license_error'"));
 
+
+// Review fix: an unmapped site has entities_id 0 + is_mapped 0 and must not read as the root entity.
+load_src('Sync/DbLicenseStore');
+use GlpiPlugin\Mist\Sync\DbLicenseStore;
+check('site entity: mapped to an entity', DbLicenseStore::siteEntity(true, 81) === 81);
+check('site entity: mapped to root stays 0', DbLicenseStore::siteEntity(true, 0) === 0);
+check('site entity: unmapped is null, never root', DbLicenseStore::siteEntity(false, 0) === null && DbLicenseStore::siteEntity(false, 81) === null);
+check('siteRows reads is_mapped from the sites table', str_contains($lic_src, 'is_mapped') && str_contains($lic_src, 'self::siteEntity('));
+
 done();

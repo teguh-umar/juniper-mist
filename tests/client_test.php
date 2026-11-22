@@ -168,4 +168,14 @@ try {
     check('licences list-shaped body is rejected', true);
 }
 
+
+// The org id must not leak through error text (spec anti-goal), only the token was redacted before.
+$org_leak = static fn (string $url, array $headers, array $proxy): array => ['status' => 403, 'body' => '{"detail":"nope"}', 'headers' => []];
+try {
+    (new Client('h.example', 'TOK', 'org-7f3a-uuid', $org_leak))->licenses();
+    check('403 with an org id in the path is a failure', false);
+} catch (ClientException $e) {
+    check('error text hides the org id but keeps the path shape', !str_contains($e->getMessage(), 'org-7f3a-uuid') && str_contains($e->getMessage(), '/api/v1/orgs/{org}/licenses') && str_contains($e->getMessage(), '403'));
+}
+
 done();

@@ -100,7 +100,7 @@ final class DbLicenseStore
 
         $sites = [];
         foreach ($DB->request(['FROM' => 'glpi_plugin_mist_sites', 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id]]) as $r) {
-            $sites[(string) $r['site_key']] = ['name' => (string) $r['name'], 'entities_id' => (int) $r['entities_id']];
+            $sites[(string) $r['site_key']] = ['name' => (string) $r['name'], 'entities_id' => self::siteEntity((bool) $r['is_mapped'], (int) $r['entities_id'])];
         }
         $out = [];
         foreach ($DB->request(['FROM' => self::USAGE, 'WHERE' => ['plugin_mist_connections_id' => $this->connection_id, 'scope' => 'site'], 'ORDER' => 'id']) as $r) {
@@ -119,6 +119,12 @@ final class DbLicenseStore
         }
         usort($out, static fn (array $a, array $b): int => strcasecmp($a['name'] !== '' ? $a['name'] : $a['site_key'], $b['name'] !== '' ? $b['name'] : $b['site_key']));
         return $out;
+    }
+
+    /** An unmapped site is stored with entities_id 0, which would read as the root entity: report null. */
+    public static function siteEntity(bool $is_mapped, int $entities_id): ?int
+    {
+        return $is_mapped ? $entities_id : null;
     }
 
     private static function time(mixed $epoch): ?string

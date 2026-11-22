@@ -53,4 +53,10 @@ check('licences panel names an unknown site by its raw key', str_contains($lic, 
 check('licences panel never echoes a raw array value without htmlescape/sprintf/int cast', substr_count($lic, 'htmlescape(') >= 8);
 check('licences panel shows no token, org key or licence key', !str_contains($lic, 'api_token') && !str_contains($lic, 'org_key') && !str_contains($lic, "['license_key']"));
 
+
+// Review fixes on the panel.
+check('licences panel picks its empty state from LicenseReport::emptyState', str_contains($lic, 'LicenseReport::emptyState(') && str_contains($lic, "'no_active'") && str_contains($lic, 'No active licence'));
+check('licences panel says "not mapped" for an unmapped site instead of an entity', str_contains($lic, 'not mapped'));
+check('next-expiry cell shows days left and labels the quantity as licences', str_contains($lic, "\$row['days_left']") && str_contains($lic, '%d licences'));
+
 done();

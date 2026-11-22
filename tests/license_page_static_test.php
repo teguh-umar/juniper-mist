@@ -17,4 +17,6 @@ check('the page has an empty state', str_contains($page, 'No Mist connection to 
 check('the page never reads the token, org key or host', !str_contains($page, 'api_token') && !str_contains($page, 'org_key') && !str_contains($page, 'mist_host'));
 check('the page ends with the footer', str_contains($page, 'Html::footer()'));
 
+check('an inactive connection is marked on the page', str_contains($page, "(int) (\$row['is_active'] ?? 1) !== 1") && str_contains($page, "__s('inactive', 'mist')"));
+
 done();

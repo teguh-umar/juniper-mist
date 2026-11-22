@@ -17,7 +17,8 @@ if ($rows === []) {
     echo '<div class="text-muted">' . __s('No Mist connection to show.', 'mist') . '</div>';
 }
 foreach ($rows as $row) {
-    echo '<h3 class="mt-4">' . htmlescape((string) $row['name']) . '</h3>';
+    echo '<h3 class="mt-4">' . htmlescape((string) $row['name'])
+        . ((int) ($row['is_active'] ?? 1) !== 1 ? ' <span class="text-muted">(' . __s('inactive', 'mist') . ')</span>' : '') . '</h3>';
     LicensePanel::render((int) $row['id'], $row);
 }
 

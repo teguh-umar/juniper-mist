@@ -8,9 +8,13 @@ use Html;
 use Session;
 
 /**
- * Dashboard cards of the Licences data (bigNumber). The card builders are pure; the providers are the
- * GLPI-bound part: right check, read of the stored licence rows, grey card instead of an exception.
- * Core calls a provider through its 'Class::method' string and passes one array.
+ * Dashboard cards of the Licences data. The card builders are pure; the providers are the GLPI-bound part:
+ * right check, read of the stored licence rows, grey card instead of an exception. Core calls a provider
+ * through its 'Class::method' string and passes one array.
+ *
+ * COLOUR: core merges the card's stored options (they always carry a background colour) OVER the provider
+ * result, so a provider's own 'color' is always replaced. The colour therefore travels as 'mist_color' and
+ * our widget type (mistBigNumber, see widgetTypes()) turns it into the 'color' Widget::bigNumber paints.
  */
 final class LicenseCards
 {
@@ -27,13 +31,13 @@ final class LicenseCards
     {
         return [
             'mist_license_problems' => [
-                'widgettype' => ['bigNumber'],
+                'widgettype' => ['mistBigNumber'],
                 'group'      => 'Juniper Mist',
                 'label'      => __('Licence types with a problem', 'mist'),
                 'provider'   => 'GlpiPlugin\Mist\LicenseCards::problemTypes',
             ],
             'mist_license_next_expiry' => [
-                'widgettype' => ['bigNumber'],
+                'widgettype' => ['mistBigNumber'],
                 'group'      => 'Juniper Mist',
                 'label'      => __('Days to next licence expiry', 'mist'),
                 'provider'   => 'GlpiPlugin\Mist\LicenseCards::nextExpiry',
@@ -51,8 +55,9 @@ final class LicenseCards
         try {
             $g = self::gather();
             return self::problemCard($g['summary'], Html::getPrefixedUrl(Menu::LICENSE_PAGE), $g['date']);
-        } catch (\Throwable) {
-            return self::greyCard($label, self::ICON_PROBLEMS, __('No licence data yet', 'mist'));
+        } catch (\Throwable $e) {
+            \Toolbox::logInFile('mist', 'LicenseCards ' . $e::class . ': ' . $e->getMessage() . "\n", true);
+            return self::greyCard($label, self::ICON_PROBLEMS, __('Licence data unavailable', 'mist'));
         }
     }
 
@@ -66,14 +71,15 @@ final class LicenseCards
         try {
             $g = self::gather();
             return self::expiryCard($g['summary'], Html::getPrefixedUrl(Menu::LICENSE_PAGE), $g['date']);
-        } catch (\Throwable) {
-            return self::greyCard($label, self::ICON_EXPIRY, __('No licence data yet', 'mist'));
+        } catch (\Throwable $e) {
+            \Toolbox::logInFile('mist', 'LicenseCards ' . $e::class . ': ' . $e->getMessage() . "\n", true);
+            return self::greyCard($label, self::ICON_EXPIRY, __('Licence data unavailable', 'mist'));
         }
     }
 
     /**
      * @param array{problem_types: int, next_days: ?int, has_data: bool} $summary
-     * @return array{number: int, url: string, label: string, icon: string, color: string, alt: string}
+     * @return array{number: int, url: string, label: string, icon: string, mist_color: string, alt: string}
      */
     public static function problemCard(array $summary, string $url, ?string $data_date): array
     {
@@ -86,14 +92,14 @@ final class LicenseCards
             'url'    => $url,
             'label'  => $label,
             'icon'   => self::ICON_PROBLEMS,
-            'color'  => $summary['problem_types'] === 0 ? self::GREEN : self::RED,
+            'mist_color' => $summary['problem_types'] === 0 ? self::GREEN : self::RED,
             'alt'    => self::age($data_date),
         ];
     }
 
     /**
      * @param array{problem_types: int, next_days: ?int, has_data: bool} $summary
-     * @return array{number: int, url: string, label: string, icon: string, color: string, alt: string}
+     * @return array{number: int, url: string, label: string, icon: string, mist_color: string, alt: string}
      */
     public static function expiryCard(array $summary, string $url, ?string $data_date): array
     {
@@ -110,15 +116,53 @@ final class LicenseCards
             'url'    => $url,
             'label'  => $label,
             'icon'   => self::ICON_EXPIRY,
-            'color'  => $days > LicenseReport::WARN_DAYS ? self::GREEN : ($days > LicenseReport::DANGER_DAYS ? self::YELLOW : self::RED),
+            'mist_color' => $days > LicenseReport::WARN_DAYS ? self::GREEN : ($days > LicenseReport::DANGER_DAYS ? self::YELLOW : self::RED),
             'alt'    => self::age($data_date),
         ];
     }
 
-    /** @return array{number: int, url: string, label: string, icon: string, color: string, alt: string} */
+    /** @return array{number: int, url: string, label: string, icon: string, mist_color: string, alt: string} */
     public static function greyCard(string $label, string $icon, string $reason, string $url = ''): array
     {
-        return ['number' => 0, 'url' => $url, 'label' => $label, 'icon' => $icon, 'color' => self::GREY, 'alt' => $reason];
+        return ['number' => 0, 'url' => $url, 'label' => $label, 'icon' => $icon, 'mist_color' => self::GREY, 'alt' => $reason];
+    }
+
+    /** @return array<string, array<string, mixed>> widget types for the dashboard_types hook (chained by the caller) */
+    public static function widgetTypes(): array
+    {
+        global $CFG_GLPI;
+
+        return [
+            'mistBigNumber' => [
+                'label'    => __('Big number (Juniper Mist status colour)', 'mist'),
+                'function' => 'GlpiPlugin\Mist\LicenseCards::bigNumber',
+                'image'    => ($CFG_GLPI['root_doc'] ?? '') . '/pics/charts/bignumber.png',
+            ],
+        ];
+    }
+
+    /** Widget function: core's big number, painted with the colour the data chose, not the editor's. */
+    public static function bigNumber(array $params = []): string
+    {
+        return \Glpi\Dashboard\Widget::bigNumber(self::widgetParams($params));
+    }
+
+    /**
+     * Pure. 'color' is what Widget::bigNumber paints; it comes from mist_color, so the background colour stored in
+     * the card options (merged over the provider result by core) cannot change the status colour.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    public static function widgetParams(array $params): array
+    {
+        return ['color' => (string) ($params['mist_color'] ?? '')] + $params;
+    }
+
+    /** Pure. A paused connection keeps its last licence rows while days_left keeps running, so it must not count. */
+    public static function countsTowardsCards(array $connection): bool
+    {
+        return (int) ($connection['is_active'] ?? 1) === 1;
     }
 
     private static function age(?string $data_date): string
@@ -138,6 +182,9 @@ final class LicenseCards
         $reports = [];
         $dates   = [];
         foreach ((new DbConnectionStore())->visible() as $conn) {
+            if (!self::countsTowardsCards($conn)) {
+                continue;
+            }
             $store = new DbLicenseStore((int) $conn['id']);
             $subs  = $store->subscriptions();
             $used  = $store->orgUsed();

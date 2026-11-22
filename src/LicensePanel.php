@@ -5,6 +5,7 @@ namespace GlpiPlugin\Mist;
 use GlpiPlugin\Mist\Sync\DbDeviceStore;
 use GlpiPlugin\Mist\Sync\DbLicenseStore;
 use Html;
+use Session;
 
 /**
  * The Licences panel: used vs owned per licence type, devices against licences, subscriptions, usage per
@@ -24,7 +25,11 @@ final class LicensePanel
         $day    = static fn (int $ts): string => htmlescape(Html::convDate(date('Y-m-d', $ts)));
 
         if ((string) ($f['license_error'] ?? '') !== '') {
-            echo '<div class="alert alert-warning">' . __s('Licence data failed to load', 'mist') . ': ' . htmlescape((string) $f['license_error'])
+            // The raw text can name a proxy host, a class or SQL: only the config right sees it; others get a generic line.
+            $detail = Session::haveRight(RightDefinition::CONFIG, READ)
+                ? htmlescape((string) $f['license_error'])
+                : __s('details are on the connection', 'mist');
+            echo '<div class="alert alert-warning">' . __s('Licence data failed to load', 'mist') . ': ' . $detail
                 . ' · ' . ($synced !== '' ? htmlescape(sprintf(__('showing the data of %s', 'mist'), $synced)) : __s('no earlier data', 'mist')) . '</div>';
         }
         $state = LicenseReport::emptyState($subs !== [] || $used !== [], $synced);

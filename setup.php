@@ -79,6 +79,7 @@ function plugin_init_mist()
 
     // Dashboard cards: licence types with a problem, days to the next expiry.
     $PLUGIN_HOOKS['dashboard_cards']['mist'] = 'plugin_mist_dashboardCards';
+    $PLUGIN_HOOKS['dashboard_types']['mist'] = 'plugin_mist_dashboardTypes';
 }
 
 /**
@@ -88,4 +89,10 @@ function plugin_init_mist()
 function plugin_mist_dashboardCards($cards = null): array
 {
     return array_merge(is_array($cards) ? $cards : [], \GlpiPlugin\Mist\LicenseCards::cards());
+}
+
+/** Widget type of the cards (core overrides a provider's colour with the card's background; ours does not). Chained like the cards. */
+function plugin_mist_dashboardTypes($types = null): array
+{
+    return array_merge(is_array($types) ? $types : [], \GlpiPlugin\Mist\LicenseCards::widgetTypes());
 }

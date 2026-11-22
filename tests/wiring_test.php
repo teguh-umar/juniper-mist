@@ -31,4 +31,7 @@ check('dashboard cards hook registered', str_contains($src, "\$PLUGIN_HOOKS['das
 check('dashboard hook function takes the previous cards', str_contains($src, 'function plugin_mist_dashboardCards($cards = null): array'));
 check('dashboard hook function merges them with ours, never replaces', str_contains($src, 'return array_merge(is_array($cards) ? $cards : [], \GlpiPlugin\Mist\LicenseCards::cards());'));
 
+check('dashboard widget types hook registered', str_contains($src, "\$PLUGIN_HOOKS['dashboard_types']['mist'] = 'plugin_mist_dashboardTypes'"));
+check('dashboard types function takes the previous types and merges ours', str_contains($src, 'function plugin_mist_dashboardTypes($types = null): array') && str_contains($src, 'return array_merge(is_array($types) ? $types : [], \GlpiPlugin\Mist\LicenseCards::widgetTypes());'));
+
 done();

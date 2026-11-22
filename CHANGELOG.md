@@ -10,7 +10,9 @@
   "Days to next licence expiry" shows the days to the nearest expiry of an active subscription (green above 90 days,
   yellow up to 90, red at 30 or less). A card is grey, with a tooltip, when there is no licence data yet or no
   subscription with an end date, and shows 0 grey without a link when you lack the monitoring right. The tooltip gives
-  the date of the licence data. Licence data refreshes with the device sync, so "in use" can be as old as one sync
+  the date of the licence data. The cards use their own widget type ("Big number (Juniper Mist status colour)"),
+  so the colour always follows the data and not the background colour chosen in the dashboard editor. Connections that
+  are not active are left out of the cards. Licence data refreshes with the device sync, so "in use" can be as old as one sync
   interval; the days to expiry are always computed from the stored end dates.
 - Connection page: new read-only "Licences" panel. It shows, per licence type (Wi-Fi AP, Marvis AP,
   switch 12/24-port, Marvis switch), the licences in use, the licences owned (active subscriptions

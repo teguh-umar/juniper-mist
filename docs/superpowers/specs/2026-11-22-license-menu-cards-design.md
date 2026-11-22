@@ -35,7 +35,12 @@ A card or the page must never show another entity's connection; a user without t
 card"); no raw token, org id or site id in output.
 
 ## Constraints (from the project and GLPI 11, checked in core source)
-- Card hook: `$PLUGIN_HOOKS['dashboard_cards']['mist'] = '<callable>'`; core merges its array result
+- Card colour (REVISED after the final review): core merges the card's stored options, which always carry a background
+  colour, OVER the provider result, so a provider's own `color` is always replaced. The provider returns the colour as
+  `mist_color` and a small widget type `mistBigNumber` (hook `dashboard_types`, chained like the cards) paints it.
+  Inactive connections do not count towards the cards; a provider failure is logged and shown as "Licence data unavailable".
+- Card hook: `$PLUGIN_HOOKS['dashboard_cards']['mist'] = '<callable>'` (the function receives the cards of the plugins
+  before it and must merge, never replace); core merges its array result
   (`Grid::getAllDashboardCards`, `Plugin::doHookFunction(Hooks::DASHBOARD_CARDS)`). Each card:
   `['widgettype' => ['bigNumber'], 'group' => ..., 'label' => ..., 'provider' => 'Class::method']`. The provider
   MUST be a `'Class::method'` string (a Closure renders "Error rendering card!") and receives one array; it returns
@@ -44,7 +49,9 @@ card"); no raw token, org id or site id in output.
   hashes). Entry keys must be unique in the suite sector. The sidebar is cached in the session: log out and in after
   installing.
 - Page: list-style page = `Html::header(...)` + own output + `Html::footer()`, header call modelled on
-  `front/device.php`. Entity scope through `DbConnectionStore::visible()` and `$connection->can($id, READ)` per row.
+  `front/device.php`. Entity scope through `DbConnectionStore::visible()` only (REVISED during planning: `Connection::can()` needs the
+  `plugin_mist_config` right and would hide licences from monitoring-only users; the page shows the connection name
+  and licence numbers, never host, org or token). Only a user with the config right sees a raw licence error text.
 - Right: `plugin_mist_monitoring` READ (existing). GET-only page, no POST, no new CSRF surface.
 - Suite rules: every version starts as rc; shared `lib/pgnsuite/*` byte-identical; commits local only, push only on
   the user's order; shipped strings through `__()` with domain `mist`.
@@ -58,8 +65,8 @@ disagree with the tab. C. GLPI Search list: heavier, data is a summary not recor
   `Connection::showLicenses()` moved as is; `Connection::showLicenses()` becomes a one-line call. No behaviour change
   on the Connection tab (existing static tests keep passing, moved to the new file where they inspect the method).
 - `front/license.php`: right check, header, for each readable connection a heading with its name and
-  `LicensePanel::render`; "No Mist connection you can read" when there are none.
-- Pure `LicenseReport::summarize(list<array> $reports, int $now): array{problem_types: int, next_days: ?int, has_data: bool}`
+  `LicensePanel::render`; "No Mist connection to show." when there are none; an inactive connection is marked "(inactive)".
+- Pure `LicenseReport::summarize(list<array> $reports): array{problem_types: int, next_days: ?int, has_data: bool}`
   where each report is a `LicenseReport::build()` result; unit tested. [call] `next_days` ignores rows with owned 0.
 - `src/LicenseCards.php`: `cards(): array` (the hook callable body, also named by a thin `plugin_mist_dashboardCards()`
   in `setup.php`), `problemTypes(array $params = []): array`, `nextExpiry(array $params = []): array`. Providers gather the

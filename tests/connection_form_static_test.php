@@ -72,4 +72,6 @@ check('the site map tab is the active one (its dropdowns render while visible), 
 preg_match('/private function showSiteMap\(.*?\n    \}\n/s', $form, $sm);
 check('the section headings are replaced by the tab labels', !str_contains($lic, '<h3') && !str_contains($sm[0] ?? '<h3', '<h3'));
 
+check('the raw licence error is shown only with the config right, others get a generic line', str_contains($lic, 'Session::haveRight(RightDefinition::CONFIG, READ)') && str_contains($lic, 'details are on the connection') && strpos($lic, 'Session::haveRight(RightDefinition::CONFIG, READ)') < strpos($lic, "htmlescape((string) \$f['license_error'])"));
+
 done();

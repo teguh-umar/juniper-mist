@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0-rc2
+## 0.3.0
 
 - Menu: new "Licences" entry under Juniper Mist (also a third tab in the mist page navigation). It shows the same
   tables as the Licences tab of a connection, one section per Mist connection you can see (your entities only).

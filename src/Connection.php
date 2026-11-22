@@ -229,11 +229,31 @@ class Connection extends CommonDBTM
         Html::closeForm();
 
         if ($ID > 0) {
-            $this->showSiteMap($ID, (int) $f['entities_id'], $canedit);
-            $this->showLicenses($ID, $f);
+            $this->showTabs($ID, $f, $canedit);
         }
         echo '</div></div>';
         return true;
+    }
+
+    /**
+     * The site map and the licences as two tabs under the connection form. The site map is the active
+     * one: its entity/location dropdowns must render while visible, and saving the map reloads the page.
+     *
+     * @param array<string, mixed> $f the connection row
+     */
+    private function showTabs(int $id, array $f, bool $canedit): void
+    {
+        echo '<ul class="nav nav-tabs mt-4" role="tablist">';
+        echo '<li class="nav-item" role="presentation"><button type="button" class="nav-link active" id="mist-tab-sites" data-bs-toggle="tab" data-bs-target="#mist-pane-sites" role="tab" aria-controls="mist-pane-sites" aria-selected="true">'
+            . __s('Mist site → GLPI entity and location', 'mist') . '</button></li>';
+        echo '<li class="nav-item" role="presentation"><button type="button" class="nav-link" id="mist-tab-licences" data-bs-toggle="tab" data-bs-target="#mist-pane-licences" role="tab" aria-controls="mist-pane-licences" aria-selected="false">'
+            . __s('Licences', 'mist') . '</button></li>';
+        echo '</ul><div class="tab-content pt-3">';
+        echo '<div class="tab-pane fade show active" id="mist-pane-sites" role="tabpanel" aria-labelledby="mist-tab-sites">';
+        $this->showSiteMap($id, (int) $f['entities_id'], $canedit);
+        echo '</div><div class="tab-pane fade" id="mist-pane-licences" role="tabpanel" aria-labelledby="mist-tab-licences">';
+        $this->showLicenses($id, $f);
+        echo '</div></div>';
     }
 
     /** @param array<string, mixed> $f the connection row */
@@ -247,7 +267,6 @@ class Connection extends CommonDBTM
         $synced = (string) ($f['license_synced_at'] ?? '');
         $day    = static fn (int $ts): string => htmlescape(Html::convDate(date('Y-m-d', $ts)));
 
-        echo '<h3 class="mt-4">' . __s('Licences', 'mist') . '</h3>';
         if ((string) ($f['license_error'] ?? '') !== '') {
             echo '<div class="alert alert-warning">' . __s('Licence data failed to load', 'mist') . ': ' . htmlescape((string) $f['license_error'])
                 . ' · ' . ($synced !== '' ? htmlescape(sprintf(__('showing the data of %s', 'mist'), $synced)) : __s('no earlier data', 'mist')) . '</div>';
@@ -337,7 +356,6 @@ class Connection extends CommonDBTM
     private function showSiteMap(int $id, int $owner_entity, bool $canedit): void
     {
         $allowed = self::allowedTargets($owner_entity);
-        echo '<h3 class="mt-4">' . __s('Mist site → GLPI entity and location', 'mist') . '</h3>';
         echo '<div class="form-hint">' . __s('A site without an entity is not imported. The site list fills after the first sync.', 'mist') . '</div>';
         $rows = (new DbSiteStore($id))->rows();
         if ($rows === []) {

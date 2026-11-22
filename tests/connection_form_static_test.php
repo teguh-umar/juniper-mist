@@ -43,7 +43,7 @@ check('connection page shows the needs-cleanup list when non-empty', str_contain
 preg_match('/private function showLicenses\(.*?\n    \}\n/s', $form, $m);
 $lic = $m[0] ?? '';
 check('showLicenses exists', $lic !== '');
-check('showLicenses is called only for a saved connection, after the site map', (bool) preg_match('/if \(\$ID > 0\) \{\s*\$this->showSiteMap\([^;]*\);\s*\$this->showLicenses\(/', $form) && substr_count($form, '$this->showLicenses(') === 1);
+check('showLicenses is called only from showTabs, after the site map', (bool) preg_match('/private function showTabs\(.*?\$this->showSiteMap\(.*?\$this->showLicenses\(/s', $form) && substr_count($form, '$this->showLicenses(') === 1 && substr_count($form, '$this->showSiteMap(') === 1);
 check('licences panel is read-only: no form, no submit, no hidden field', !str_contains($lic, '<form') && !str_contains($lic, 'Html::submit') && !str_contains($lic, 'Html::hidden') && !str_contains($lic, 'name="'));
 check('licences panel reads through the stores and the report', str_contains($lic, 'new DbLicenseStore($id)') && str_contains($lic, 'new DbDeviceStore($id)') && str_contains($lic, 'LicenseReport::build(') && str_contains($lic, 'LicenseReport::deviceComparison('));
 check('licences panel colours rows by level and also says the reason in words', str_contains($lic, "'table-danger'") && str_contains($lic, "'table-warning'") && str_contains($lic, 'Short by %d') && str_contains($lic, 'Expires in %d days') && str_contains($lic, 'All subscriptions expired'));
@@ -58,5 +58,16 @@ check('licences panel shows no token, org key or licence key', !str_contains($li
 check('licences panel picks its empty state from LicenseReport::emptyState', str_contains($lic, 'LicenseReport::emptyState(') && str_contains($lic, "'no_active'") && str_contains($lic, 'No active licence'));
 check('licences panel says "not mapped" for an unmapped site instead of an entity', str_contains($lic, 'not mapped'));
 check('next-expiry cell shows days left and labels the quantity as licences', str_contains($lic, "\$row['days_left']") && str_contains($lic, '%d licences'));
+
+// Tabs (site map | licences) under the connection form, saved connections only.
+preg_match('/private function showTabs\(.*?\n    \}\n/s', $form, $tm);
+$tabs = $tm[0] ?? '';
+check('showTabs exists and is called only for a saved connection', $tabs !== '' && (bool) preg_match('/if \(\$ID > 0\) \{\s*\$this->showTabs\(/', $form) && substr_count($form, '$this->showTabs(') === 1);
+check('two Bootstrap tab buttons with mist- ids', str_contains($tabs, 'id="mist-tab-sites"') && str_contains($tabs, 'id="mist-tab-licences"') && substr_count($tabs, 'data-bs-toggle="tab"') === 2 && str_contains($tabs, 'nav nav-tabs'));
+check('tab labels name the two sections', str_contains($tabs, "Mist site → GLPI entity and location") && str_contains($tabs, "__s('Licences', 'mist')"));
+check('each tab targets a tabpanel that points back to its button', str_contains($tabs, 'data-bs-target="#mist-pane-sites"') && str_contains($tabs, 'data-bs-target="#mist-pane-licences"') && substr_count($tabs, 'role="tabpanel"') === 2 && str_contains($tabs, 'aria-labelledby="mist-tab-sites"') && str_contains($tabs, 'aria-labelledby="mist-tab-licences"'));
+check('the site map tab is the active one (its dropdowns render while visible), licences is not', substr_count($tabs, 'active') >= 2 && (bool) preg_match('/id="mist-tab-sites"[^>]*active|active[^>]*id="mist-tab-sites"/', $tabs) && !preg_match('/id="mist-tab-licences"[^>]*active|active[^>]*id="mist-tab-licences"/', $tabs) && str_contains($tabs, 'tab-pane fade show active'));
+preg_match('/private function showSiteMap\(.*?\n    \}\n/s', $form, $sm);
+check('the section headings are replaced by the tab labels', !str_contains($lic, '<h3') && !str_contains($sm[0] ?? '<h3', '<h3'));
 
 done();

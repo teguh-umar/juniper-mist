@@ -9,6 +9,7 @@
   type has expired; the reason is also written in words. Below it: the devices Mist reports against
   the licences in use (access points, switches), the active and the expired subscriptions with
   their days left, and the licence usage of each Mist site with its mapped entity.
+- Connection page: the site map and the Licences panel are now two tabs under the connection form ("Mist site → GLPI entity and location" opens first, then "Licences"), so a long site list no longer pushes the licences out of sight.
 - Sync: after the device sync, the plugin makes two more read-only calls to Mist
   (`/licenses` and `/licenses/usages`) and replaces the stored licence data of that connection in
   one transaction, only when both calls succeeded. A licence failure never changes the device sync:

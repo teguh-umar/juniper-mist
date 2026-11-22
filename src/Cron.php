@@ -144,9 +144,9 @@ final class Cron extends \CommonGLPI
         // Licences: read after the devices, in a try of their own. A failure here is recorded on the
         // connection (license_error) and never changes the device-sync result or this return value.
         try {
-            (new LicenseSync($client, static function (array $subs, array $summary, array $usages, string $at) use ($id): void {
-                (new DbLicenseStore($id))->replaceAll($subs, $summary, $usages, $at);
-            }))->run($now);
+            (new LicenseSync($client, static function (array $subs, array $summary, array $usages) use ($id): void {
+                (new DbLicenseStore($id))->replaceAll($subs, $summary, $usages);
+            }))->run();
             $store->saveStatus($id, ['license_synced_at' => $now, 'license_error' => '']);
         } catch (\Throwable $e) {
             $message = $e instanceof ClientException ? $e->getMessage() : get_class($e) . ': ' . $e->getMessage();

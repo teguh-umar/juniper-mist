@@ -45,4 +45,6 @@ check('device JSON columns encoded', str_contains($dev, "json_encode(\$row['adop
 check('missing marks only rows not yet missing', str_contains($dev, "'is_missing' => 0"));
 check('markMissing stamps date_mod', str_contains($dev, '[\'is_missing\' => 1, \'missing_since\' => $now, \'date_mod\' => $now]'));
 
+check('licence closure and run() no longer carry a time', str_contains($src, 'static function (array $subs, array $summary, array $usages) use ($id): void {') && str_contains($src, '->replaceAll($subs, $summary, $usages);') && str_contains($src, "}))->run();"));
+
 done();

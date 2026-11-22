@@ -42,4 +42,14 @@ check('site entity: mapped to root stays 0', DbLicenseStore::siteEntity(true, 0)
 check('site entity: unmapped is null, never root', DbLicenseStore::siteEntity(false, 0) === null && DbLicenseStore::siteEntity(false, 81) === null);
 check('siteRows reads is_mapped from the sites table', str_contains($lic_src, 'is_mapped') && str_contains($lic_src, 'self::siteEntity('));
 
+// A failed insert/delete must abort the transaction, never commit a partial set.
+$threw = false;
+try { DbLicenseStore::assertOk(false, 'insert'); } catch (\RuntimeException $e) { $threw = true; }
+check('assertOk(false) throws', $threw);
+$threw = false;
+try { DbLicenseStore::assertOk(true, 'insert'); DbLicenseStore::assertOk(1, 'delete'); } catch (\RuntimeException $e) { $threw = true; }
+check('assertOk accepts a successful result', !$threw);
+check('every insert and delete in the licence store is checked', preg_match_all('/\$DB->(insert|delete)\(/', $lic_src) === preg_match_all('/self::assertOk\(\$DB->(insert|delete)\(/', $lic_src) && preg_match_all('/self::assertOk\(\$DB->(insert|delete)\(/', $lic_src) >= 5);
+check('replaceAll no longer takes an unused $now', str_contains($lic_src, 'public function replaceAll(array $subscriptions, array $summary, array $site_usages): void'));
+
 done();

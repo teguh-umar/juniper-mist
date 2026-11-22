@@ -22,6 +22,8 @@ final class LicensePanel
         $used   = $store->orgUsed();
         $sites  = $store->siteRows();
         $synced = (string) ($f['license_synced_at'] ?? '');
+        $when   = $synced !== '' ? Html::convDateTime($synced) : '';
+        $age    = LicenseReport::ageDays($synced, $now);
         $day    = static fn (int $ts): string => htmlescape(Html::convDate(date('Y-m-d', $ts)));
 
         if ((string) ($f['license_error'] ?? '') !== '') {
@@ -30,7 +32,10 @@ final class LicensePanel
                 ? htmlescape((string) $f['license_error'])
                 : __s('details are on the connection', 'mist');
             echo '<div class="alert alert-warning">' . __s('Licence data failed to load', 'mist') . ': ' . $detail
-                . ' · ' . ($synced !== '' ? htmlescape(sprintf(__('showing the data of %s', 'mist'), $synced)) : __s('no earlier data', 'mist')) . '</div>';
+                . ' · ' . ($synced !== '' ? htmlescape(sprintf(__('showing the data of %s', 'mist'), $when)) : __s('no earlier data', 'mist')) . '</div>';
+        }
+        if (LicenseReport::deviceSyncFailed((string) ($f['last_sync_status'] ?? ''))) {
+            echo '<div class="alert alert-info">' . __s('The last device sync failed, so this licence data was not refreshed.', 'mist') . '</div>';
         }
         $state = LicenseReport::emptyState($subs !== [] || $used !== [], $synced);
         if ($state === 'none') {
@@ -38,11 +43,12 @@ final class LicensePanel
             return;
         }
         if ($state === 'no_active') {
-            echo '<div class="text-muted">' . __s('No active licence.', 'mist') . ' ' . htmlescape(sprintf(__('Licence data of %s', 'mist'), $synced)) . '</div>';
+            echo '<div class="text-muted">' . __s('No active licence.', 'mist') . ' ' . htmlescape(sprintf(__('Licence data of %s', 'mist'), $when)) . '</div>';
             return;
         }
         if ($synced !== '') {
-            echo '<div class="form-hint mb-2">' . htmlescape(sprintf(__('Licence data of %s', 'mist'), $synced)) . '</div>';
+            echo '<div class="form-hint mb-2">' . htmlescape(sprintf(__('Licence data of %s', 'mist'), $when))
+                . ($age !== null ? ' · ' . htmlescape(sprintf(__('%d days old', 'mist'), $age)) : '') . '</div>';
         }
 
         $report = LicenseReport::build($subs, $used, $now);
@@ -59,7 +65,7 @@ final class LicensePanel
                     'expiring' => sprintf(__('Expires in %d days', 'mist'), (int) $row['days_left']),
                     default    => __('OK', 'mist'),
                 };
-                echo '<tr class="' . $class . '"><td>' . htmlescape($row['label']) . ' <span class="text-muted">(' . htmlescape($row['type']) . ')</span></td><td>' . (int) $row['used']
+                echo '<tr class="' . $class . '"><td>' . htmlescape($row['label']) . ($row['label'] !== $row['type'] ? ' <span class="text-muted">(' . htmlescape($row['type']) . ')</span>' : '') . '</td><td>' . (int) $row['used']
                     . '</td><td>' . (int) $row['owned'] . '</td><td>' . htmlescape(sprintf('%+d', $row['gap'])) . '</td><td>'
                     . ($row['next_end'] === null ? '-' : $day((int) $row['next_end']) . ' · ' . htmlescape(sprintf(__('%d days', 'mist'), (int) $row['days_left'])) . ' (' . htmlescape(sprintf(__('%d licences', 'mist'), (int) $row['next_end_qty'])) . ')')
                     . '</td><td>' . htmlescape($status) . '</td></tr>';
@@ -102,7 +108,7 @@ final class LicensePanel
                 . __s('Switches', 'mist') . '</th><th>' . __s('Devices', 'mist') . '</th><th>' . __s('Licences in use', 'mist') . '</th></tr>';
             foreach ($sites as $site) {
                 $name   = $site['name'] !== '' ? htmlescape($site['name']) : htmlescape($site['site_key']) . ' <span class="text-warning">(' . __s('unknown site', 'mist') . ')</span>';
-                $entity = $site['name'] === '' ? '-' : ($site['entities_id'] === null ? '<span class="text-warning">' . __s('not mapped', 'mist') . '</span>' : htmlescape((string) \Dropdown::getDropdownName('glpi_entities', (int) $site['entities_id'])));
+                $entity = $site['name'] === '' ? '-' : ($site['entities_id'] === null ? '<span class="text-warning">' . __s('not mapped', 'mist') . '</span>' : (Session::haveAccessToEntity((int) $site['entities_id']) ? htmlescape((string) \Dropdown::getDropdownName('glpi_entities', (int) $site['entities_id'])) : '<span class="text-muted">' . __s('not shown', 'mist') . '</span>'));
                 $parts  = [];
                 foreach ($site['usages'] as $type => $n) {
                     $parts[] = htmlescape(LicenseReport::typeLabel((string) $type)) . ' ' . (int) $n;

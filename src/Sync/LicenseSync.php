@@ -11,17 +11,17 @@ use GlpiPlugin\Mist\Mist\Parsers;
  */
 final class LicenseSync
 {
-    /** @param callable(list<array<string, mixed>>, array<string, int>, list<array<string, mixed>>, string): void $save */
+    /** @param callable(list<array<string, mixed>>, array<string, int>, list<array<string, mixed>>): void $save */
     public function __construct(private LicenseSource $source, private $save)
     {
     }
 
     /** @return array{subscriptions: int, sites: int} */
-    public function run(string $now): array
+    public function run(): array
     {
         $licenses = Parsers::licenses($this->source->licenses());
         $usages   = Parsers::licenseUsages($this->source->licenseUsages());
-        ($this->save)($licenses['subscriptions'], $licenses['summary'], $usages, $now);
+        ($this->save)($licenses['subscriptions'], $licenses['summary'], $usages);
         return ['subscriptions' => count($licenses['subscriptions']), 'sites' => count($usages)];
     }
 }

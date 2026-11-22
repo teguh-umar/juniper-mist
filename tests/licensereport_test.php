@@ -95,4 +95,12 @@ check('summarize: subscriptions without an end date give no next expiry', $never
 $today = LicenseReport::summarize([LicenseReport::build([$sub('SUB-MAN', 10, $now)], ['SUB-MAN' => 5], $now)]);
 check('summarize: expiring today is 0 days, not null', $today['next_days'] === 0 && $today['problem_types'] === 1);
 
+// Age of the licence data and whether the last device sync failed (then the licence data was not refreshed).
+check('ageDays: 3 days later', LicenseReport::ageDays('2026-11-22 08:33:42', strtotime('2026-11-25 10:00:00')) === 3);
+check('ageDays: same day is 0', LicenseReport::ageDays('2026-11-22 08:33:42', strtotime('2026-11-22 20:00:00')) === 0);
+check('ageDays: empty or invalid is null', LicenseReport::ageDays('', $now) === null && LicenseReport::ageDays(null, $now) === null && LicenseReport::ageDays('not a date', $now) === null);
+check('ageDays: a date in the future is 0, never negative', LicenseReport::ageDays('2027-01-01 00:00:00', $now) === 0);
+check('deviceSyncFailed: an error status', LicenseReport::deviceSyncFailed('error: Mist /api/v1/orgs/{org}/sites answered HTTP 500') === true);
+check('deviceSyncFailed: ok and warnings are not failures', LicenseReport::deviceSyncFailed('ok') === false && LicenseReport::deviceSyncFailed('') === false && LicenseReport::deviceSyncFailed('asset types not loadable here: X') === false);
+
 done();

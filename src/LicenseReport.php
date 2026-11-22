@@ -59,6 +59,19 @@ final class LicenseReport
         return ['problem_types' => $problems, 'next_days' => $next, 'has_data' => $has_data];
     }
 
+    /** Whole days since the licence data was read; null when there is no usable date; never negative. */
+    public static function ageDays(?string $synced_at, int $now): ?int
+    {
+        $ts = $synced_at === null || $synced_at === '' ? false : strtotime($synced_at);
+        return $ts === false ? null : max(0, intdiv($now - $ts, 86400));
+    }
+
+    /** True when the last device sync ended in an error: the licence read comes after it and did not run. */
+    public static function deviceSyncFailed(string $last_sync_status): bool
+    {
+        return str_starts_with($last_sync_status, 'error');
+    }
+
     public static function typeLabel(string $type): string
     {
         return self::LABELS[$type] ?? $type;

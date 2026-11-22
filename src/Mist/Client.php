@@ -92,7 +92,7 @@ final class Client implements MistSource, LicenseSource
     public function licenses(): array
     {
         $data = $this->getJson('/api/v1/orgs/' . rawurlencode($this->org()) . '/licenses');
-        if (array_is_list($data)) {
+        if ($data !== [] && array_is_list($data)) {
             throw new ClientException('Mist /licenses has an unexpected shape');
         }
         return $data;

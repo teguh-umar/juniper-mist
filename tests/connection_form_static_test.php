@@ -74,4 +74,10 @@ check('the section headings are replaced by the tab labels', !str_contains($lic,
 
 check('the raw licence error is shown only with the config right, others get a generic line', str_contains($lic, 'Session::haveRight(RightDefinition::CONFIG, READ)') && str_contains($lic, 'details are on the connection') && strpos($lic, 'Session::haveRight(RightDefinition::CONFIG, READ)') < strpos($lic, "htmlescape((string) \$f['license_error'])"));
 
+// Deferred minors (0.3.1-rc1).
+check('panel formats the sync time and says how old the data is', str_contains($lic, 'Html::convDateTime(') && str_contains($lic, 'LicenseReport::ageDays(') && str_contains($lic, 'days old'));
+check('panel says when the last device sync failed, so the data was not refreshed', str_contains($lic, "LicenseReport::deviceSyncFailed((string) (\$f['last_sync_status'] ?? ''))") && str_contains($lic, 'was not refreshed'));
+check('an unknown licence type prints its code once', str_contains($lic, "\$row['label'] !== \$row['type']"));
+check('entity names are shown only for entities the viewer can access', str_contains($lic, 'Session::haveAccessToEntity((int) $site[\'entities_id\'])') && str_contains($lic, 'not shown'));
+
 done();

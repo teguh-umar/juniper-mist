@@ -178,4 +178,8 @@ try {
     check('error text hides the org id but keeps the path shape', !str_contains($e->getMessage(), 'org-7f3a-uuid') && str_contains($e->getMessage(), '/api/v1/orgs/{org}/licenses') && str_contains($e->getMessage(), '403'));
 }
 
+// An organisation with nothing to report may answer {}: that is an empty set, not an unexpected shape.
+$empty_obj = static fn (string $url, array $headers, array $proxy): array => ['status' => 200, 'body' => '{}', 'headers' => []];
+check('licences: {} is accepted as an empty answer', (new Client('h.example', 'TOK', 'ORG', $empty_obj))->licenses() === []);
+
 done();

@@ -20,20 +20,19 @@ final class FakeLic implements LicenseSource
 }
 
 $saved = [];
-$save = static function (array $subs, array $summary, array $usages, string $now) use (&$saved): void {
-    $saved[] = compact('subs', 'summary', 'usages', 'now');
+$save = static function (array $subs, array $summary, array $usages) use (&$saved): void {
+    $saved[] = compact('subs', 'summary', 'usages');
 };
 
-$r = (new LicenseSync(new FakeLic(), $save))->run('2026-11-22 10:00:00');
+$r = (new LicenseSync(new FakeLic(), $save))->run();
 check('success saves exactly once', count($saved) === 1);
 check('saved the 3 subscriptions, the org summary and 2 site rows', count($saved[0]['subs']) === 3 && $saved[0]['summary']['SUB-MAN'] === 395 && count($saved[0]['usages']) === 2);
-check('the sync time is passed through', $saved[0]['now'] === '2026-11-22 10:00:00');
 check('run returns the counts', $r === ['subscriptions' => 3, 'sites' => 2]);
 
 foreach (['usages', 'licenses'] as $which) {
     $saved = [];
     try {
-        (new LicenseSync(new FakeLic(fail: $which), $save))->run('2026-11-22 10:00:00');
+        (new LicenseSync(new FakeLic(fail: $which), $save))->run();
         check("{$which} failing propagates", false);
     } catch (ClientException $e) {
         check("{$which} failing propagates", true);
@@ -42,13 +41,13 @@ foreach (['usages', 'licenses'] as $which) {
 }
 
 $saved = [];
-$r = (new LicenseSync(new FakeLic(lic: [], use: []), $save))->run('2026-11-22 10:00:00');
+$r = (new LicenseSync(new FakeLic(lic: [], use: []), $save))->run();
 check('empty payloads still save, clearing the old data', count($saved) === 1 && $saved[0]['subs'] === [] && $saved[0]['summary'] === [] && $saved[0]['usages'] === [] && $r === ['subscriptions' => 0, 'sites' => 0]);
 
 $saved = [];
-$boom = static function (array $s, array $m, array $u, string $n): void { throw new RuntimeException('db down'); };
+$boom = static function (array $s, array $m, array $u): void { throw new RuntimeException('db down'); };
 try {
-    (new LicenseSync(new FakeLic(), $boom))->run('2026-11-22 10:00:00');
+    (new LicenseSync(new FakeLic(), $boom))->run();
     check('a failing save propagates', false);
 } catch (RuntimeException $e) {
     check('a failing save propagates', true);

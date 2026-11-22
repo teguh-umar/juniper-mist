@@ -21,17 +21,17 @@ final class DbLicenseStore
      * @param array<string, int>         $summary       Parsers::licenses()['summary']
      * @param list<array<string, mixed>> $site_usages   Parsers::licenseUsages()
      */
-    public function replaceAll(array $subscriptions, array $summary, array $site_usages, string $now): void
+    public function replaceAll(array $subscriptions, array $summary, array $site_usages): void
     {
         global $DB;
 
         $conn = ['plugin_mist_connections_id' => $this->connection_id];
         $DB->beginTransaction();
         try {
-            $DB->delete(self::LICENSES, ['plugin_mist_connections_id' => $this->connection_id]);
-            $DB->delete(self::USAGE, ['plugin_mist_connections_id' => $this->connection_id]);
+            self::assertOk($DB->delete(self::LICENSES, ['plugin_mist_connections_id' => $this->connection_id]), 'delete licences');
+            self::assertOk($DB->delete(self::USAGE, ['plugin_mist_connections_id' => $this->connection_id]), 'delete usage');
             foreach ($subscriptions as $s) {
-                $DB->insert(self::LICENSES, $conn + [
+                self::assertOk($DB->insert(self::LICENSES, $conn + [
                     'license_key'        => (string) $s['license_key'],
                     'subscription_key'   => (string) $s['subscription_id'],
                     'type'               => (string) $s['type'],
@@ -39,18 +39,18 @@ final class DbLicenseStore
                     'remaining_quantity' => (int) $s['remaining_quantity'],
                     'start_time'         => self::time($s['start_time'] ?? null),
                     'end_time'           => self::time($s['end_time'] ?? null),
-                ]);
+                ]), 'insert licence');
             }
             foreach ($summary as $type => $n) {
-                $DB->insert(self::USAGE, $conn + ['scope' => 'org', 'site_key' => '', 'license_type' => (string) $type, 'used' => (int) $n]);
+                self::assertOk($DB->insert(self::USAGE, $conn + ['scope' => 'org', 'site_key' => '', 'license_type' => (string) $type, 'used' => (int) $n]), 'insert org usage');
             }
             foreach ($site_usages as $u) {
-                $DB->insert(self::USAGE, $conn + [
+                self::assertOk($DB->insert(self::USAGE, $conn + [
                     'scope' => 'site', 'site_key' => (string) $u['site_key'], 'license_type' => '', 'used' => 0,
                     'num_devices' => (int) $u['num_devices'], 'num_aps' => (int) $u['num_aps'], 'num_switches' => (int) $u['num_switches'],
-                ]);
+                ]), 'insert site counts');
                 foreach ($u['usages'] as $type => $n) {
-                    $DB->insert(self::USAGE, $conn + ['scope' => 'site', 'site_key' => (string) $u['site_key'], 'license_type' => (string) $type, 'used' => (int) $n]);
+                    self::assertOk($DB->insert(self::USAGE, $conn + ['scope' => 'site', 'site_key' => (string) $u['site_key'], 'license_type' => (string) $type, 'used' => (int) $n]), 'insert site usage');
                 }
             }
             $DB->commit();
@@ -119,6 +119,14 @@ final class DbLicenseStore
         }
         usort($out, static fn (array $a, array $b): int => strcasecmp($a['name'] !== '' ? $a['name'] : $a['site_key'], $b['name'] !== '' ? $b['name'] : $b['site_key']));
         return $out;
+    }
+
+    /** A write that reports failure aborts the transaction (the caller rolls back); it never commits a partial set. */
+    public static function assertOk(mixed $result, string $what): void
+    {
+        if ($result === false) {
+            throw new \RuntimeException('Licence store: ' . $what . ' failed');
+        }
     }
 
     /** An unmapped site is stored with entities_id 0, which would read as the root entity: report null. */

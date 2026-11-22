@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1-rc1
+
+- Licences panel: the time of the licence data is shown in your date format together with how old it is, and a
+  note appears when the last device sync failed (the licence read comes after it, so the data was not refreshed).
+  A licence type this plugin does not know is shown once, by its Mist code. The per-site table shows an entity name
+  only for entities you can access ("not shown" for the others).
+- Licence read: an organisation that answers an empty object (`{}`) is treated as having nothing to report, not as an
+  error. The stored licence data is replaced only when every write succeeded, so a failed write can no longer leave a
+  partial set.
+
 ## 0.3.0
 
 - Menu: new "Licences" entry under Juniper Mist (also a third tab in the mist page navigation). It shows the same

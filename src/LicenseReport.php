@@ -32,6 +32,33 @@ final class LicenseReport
         return $synced_at === '' ? 'none' : 'no_active';
     }
 
+    /**
+     * The two numbers of the dashboard cards, over the build() results of every readable connection:
+     * how many (connection, type) rows are in danger, and the days to the nearest expiry among rows that
+     * own an active licence. Rows without an end date have no days_left and never count as "expiring".
+     *
+     * @param list<array{rows: list<array<string, mixed>>, expired: list<array<string, mixed>>}> $reports
+     * @return array{problem_types: int, next_days: ?int, has_data: bool}
+     */
+    public static function summarize(array $reports): array
+    {
+        $problems = 0;
+        $next     = null;
+        $has_data = false;
+        foreach ($reports as $report) {
+            $has_data = $has_data || $report['rows'] !== [] || $report['expired'] !== [];
+            foreach ($report['rows'] as $row) {
+                if ($row['level'] === 'danger') {
+                    $problems++;
+                }
+                if ($row['owned'] > 0 && $row['days_left'] !== null && ($next === null || $row['days_left'] < $next)) {
+                    $next = $row['days_left'];
+                }
+            }
+        }
+        return ['problem_types' => $problems, 'next_days' => $next, 'has_data' => $has_data];
+    }
+
     public static function typeLabel(string $type): string
     {
         return self::LABELS[$type] ?? $type;

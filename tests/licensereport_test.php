@@ -76,4 +76,23 @@ check('empty state: never synced and no data', LicenseReport::emptyState(false, 
 check('empty state: synced fine but the org has no licence at all', LicenseReport::emptyState(false, '2026-11-22 10:00:00') === 'no_active');
 check('empty state: data present', LicenseReport::emptyState(true, '2026-11-22 10:00:00') === 'data' && LicenseReport::emptyState(true, '') === 'data');
 
+// summarize: the two numbers of the dashboard cards, over the reports of all readable connections.
+$none_sum = ['problem_types' => 0, 'next_days' => null, 'has_data' => false];
+check('summarize: no report at all', LicenseReport::summarize([]) === $none_sum);
+check('summarize: a report with no row and nothing expired is no data', LicenseReport::summarize([LicenseReport::build([], [], $now)]) === $none_sum);
+$pgn = LicenseReport::summarize([LicenseReport::build($subs, $used, $now)]);
+check('summarize: PGN data = 2 problem types, next expiry in 87 days, has data', $pgn === ['problem_types' => 2, 'next_days' => 87, 'has_data' => true]);
+$rep_a = LicenseReport::build([$sub('SUB-MAN', 10, $now + 200 * 86400)], ['SUB-MAN' => 20], $now);
+$rep_b = LicenseReport::build([$sub('SUB-EX12', 10, $now + 40 * 86400), $sub('SUB-EX24', 5, $now + 400 * 86400)], ['SUB-EX12' => 20, 'SUB-EX24' => 9], $now);
+$two = LicenseReport::summarize([$rep_a, $rep_b]);
+check('summarize: problem types add up over connections', $two['problem_types'] === 3);
+check('summarize: next expiry is the smallest over connections', $two['next_days'] === 40);
+check('summarize: a report with nothing in it changes nothing', LicenseReport::summarize([LicenseReport::build([], [], $now), $rep_a]) === LicenseReport::summarize([$rep_a]));
+$only_expired = LicenseReport::summarize([LicenseReport::build([$sub('SUB-VNA', 5, $now - 86400)], ['SUB-VNA' => 3], $now)]);
+check('summarize: only expired subscriptions = data, a problem, no next expiry', $only_expired === ['problem_types' => 1, 'next_days' => null, 'has_data' => true]);
+$never = LicenseReport::summarize([LicenseReport::build([$sub('SUB-MAN', 10, null)], ['SUB-MAN' => 5], $now)]);
+check('summarize: subscriptions without an end date give no next expiry', $never === ['problem_types' => 0, 'next_days' => null, 'has_data' => true]);
+$today = LicenseReport::summarize([LicenseReport::build([$sub('SUB-MAN', 10, $now)], ['SUB-MAN' => 5], $now)]);
+check('summarize: expiring today is 0 days, not null', $today['next_days'] === 0 && $today['problem_types'] === 1);
+
 done();

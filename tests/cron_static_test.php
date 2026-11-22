@@ -27,6 +27,19 @@ check('cron reads every active connection without an entity restriction', str_co
 check('stores and sync are scoped to the connection', str_contains($src, 'new DbSiteStore($id)') && str_contains($src, 'new DbDeviceStore($id)') && str_contains($src, "(int) \$conn['entities_id']"));
 check('status is saved on the connection row, not in instance config', !str_contains($src, "Config::set(['last_sync") && str_contains($src, "'last_sync_at' => \$now"));
 
+// Licence sync after the device sync (0.3.0).
+$lic_at = strpos($src, 'new LicenseSync(');
+$status_at = strpos($src, "'last_sync_counts' => (string) json_encode(\$counts)");
+check('licence sync exists and runs after the device-sync status is saved', $lic_at !== false && $status_at !== false && $lic_at > $status_at);
+$lic_block = $lic_at === false ? '' : substr($src, strrpos(substr($src, 0, $lic_at), 'try {'), strpos($src, '$task->addVolume') - strrpos(substr($src, 0, $lic_at), 'try {'));
+check('licence sync sits in its own try with a Throwable catch', str_contains($lic_block, 'catch (\Throwable $e)'));
+check('licence failure is stored in license_error, never in last_sync_status', str_contains($lic_block, "'license_error' => substr(") && !str_contains($lic_block, 'last_sync_status'));
+check('licence success clears license_error and stamps license_synced_at', str_contains($lic_block, "'license_synced_at' => \$now, 'license_error' => ''"));
+check('licence failure never makes syncOne return false', !str_contains($lic_block, 'return false'));
+check('licence failure is logged with the forced write and without the token', str_contains($lic_block, "logInFile('mist'") && !preg_match('/logInFile\([^;]*token/i', $lic_block));
+check('one client is built and shared by both syncs', substr_count($src, 'self::buildClient(') === 1 && str_contains($src, '$client = self::buildClient($conn);'));
+check('licence rows are written through the connection-scoped store', str_contains($lic_block, 'new DbLicenseStore($id)'));
+
 $dev = (string) file_get_contents(MIST_ROOT . '/src/Sync/DbDeviceStore.php');
 check('device JSON columns encoded', str_contains($dev, "json_encode(\$row['adoption_diff']") && str_contains($dev, "json_encode(\$row['signals']"));
 check('missing marks only rows not yet missing', str_contains($dev, "'is_missing' => 0"));

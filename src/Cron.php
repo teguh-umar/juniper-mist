@@ -10,6 +10,8 @@ use GlpiPlugin\Mist\Matching\Resolver;
 use GlpiPlugin\Mist\Mist\Client;
 use GlpiPlugin\Mist\Mist\ClientException;
 use GlpiPlugin\Mist\Sync\DbConnectionStore;
+use GlpiPlugin\Mist\Sync\DbLicenseStore;
+use GlpiPlugin\Mist\Sync\LicenseSync;
 use GlpiPlugin\Mist\Sync\DbDeviceStore;
 use GlpiPlugin\Mist\Sync\DbSiteStore;
 use GlpiPlugin\Mist\Sync\DbSyncLock;
@@ -91,8 +93,9 @@ final class Cron extends \CommonGLPI
             $lookup     = new DbAssetLookup($mapped);
             $unloadable = $lookup->missingItemtypes();
 
+            $client = self::buildClient($conn);
             $sync = new DeviceSync(
-                self::buildClient($conn),
+                $client,
                 new DbSiteStore($id),
                 new DbDeviceStore($id),
                 new Resolver($lookup, (int) Config::get('autoupdatesystems_id')),
@@ -137,6 +140,20 @@ final class Cron extends \CommonGLPI
             'last_sync_counts' => (string) json_encode($counts),
         ]);
         \Toolbox::logInFile('mist', 'DeviceSync ' . $label . ': ' . self::summary($counts) . "\n", true);
+
+        // Licences: read after the devices, in a try of their own. A failure here is recorded on the
+        // connection (license_error) and never changes the device-sync result or this return value.
+        try {
+            (new LicenseSync($client, static function (array $subs, array $summary, array $usages, string $at) use ($id): void {
+                (new DbLicenseStore($id))->replaceAll($subs, $summary, $usages, $at);
+            }))->run($now);
+            $store->saveStatus($id, ['license_synced_at' => $now, 'license_error' => '']);
+        } catch (\Throwable $e) {
+            $message = $e instanceof ClientException ? $e->getMessage() : get_class($e) . ': ' . $e->getMessage();
+            $store->saveStatus($id, ['license_error' => substr($message, 0, 900)]);
+            \Toolbox::logInFile('mist', 'LicenseSync ' . $label . ': ' . $message . "\n", true);
+            $task->log($label . ': licences: ' . $message);
+        }
         $task->addVolume($counts['fetched']);
         $task->log($label . ': ' . self::summary($counts));
         return true;

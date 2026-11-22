@@ -90,6 +90,79 @@ final class Parsers
         return ['devices' => $devices, 'skipped' => $skipped];
     }
 
+    /**
+     * Shape verified on production 2026-11-22: {summary: {type: used}, entitled, licenses: [{id,
+     * subscription_id, type, quantity, remaining_quantity, start_time, end_time}]}. An end_time that is
+     * missing, 0 or not an integer means "no expiry" (null), never "expired".
+     *
+     * @param array<string, mixed> $payload
+     * @return array{subscriptions: list<array{license_key: string, subscription_id: string, type: string, quantity: int, remaining_quantity: int, start_time: ?int, end_time: ?int}>, summary: array<string, int>}
+     */
+    public static function licenses(array $payload): array
+    {
+        $subs = [];
+        foreach ((array) ($payload['licenses'] ?? []) as $row) {
+            if (!is_array($row) || self::str($row, 'type') === '') {
+                continue;
+            }
+            $subs[] = [
+                'license_key'        => self::str($row, 'id'),
+                'subscription_id'    => self::str($row, 'subscription_id'),
+                'type'               => self::str($row, 'type'),
+                'quantity'           => self::count($row['quantity'] ?? null),
+                'remaining_quantity' => self::count($row['remaining_quantity'] ?? null),
+                'start_time'         => self::epoch($row['start_time'] ?? null),
+                'end_time'           => self::epoch($row['end_time'] ?? null),
+            ];
+        }
+        return ['subscriptions' => $subs, 'summary' => self::countMap($payload['summary'] ?? null)];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array{site_key: string, num_devices: int, num_aps: int, num_switches: int, usages: array<string, int>}>
+     */
+    public static function licenseUsages(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $key = is_array($row) ? self::str($row, 'site_id') : '';
+            if ($key === '') {
+                continue;
+            }
+            $out[] = [
+                'site_key'     => $key,
+                'num_devices'  => self::count($row['num_devices'] ?? null),
+                'num_aps'      => self::count($row['num_aps'] ?? null),
+                'num_switches' => self::count($row['num_switches'] ?? null),
+                'usages'       => self::countMap($row['usages'] ?? null),
+            ];
+        }
+        return $out;
+    }
+
+    private static function count(mixed $v): int
+    {
+        return is_int($v) && $v > 0 ? $v : 0;
+    }
+
+    /** @return array<string, int> */
+    private static function countMap(mixed $v): array
+    {
+        $out = [];
+        foreach (is_array($v) ? $v : [] as $k => $n) {
+            if (is_string($k) && $k !== '' && is_int($n)) {
+                $out[$k] = max(0, $n);
+            }
+        }
+        return $out;
+    }
+
+    private static function epoch(mixed $v): ?int
+    {
+        return is_int($v) && $v > 0 ? $v : null;
+    }
+
     public static function normaliseMac(string $mac): string
     {
         $hex = strtolower((string) preg_replace('/[^0-9a-fA-F]/', '', $mac));

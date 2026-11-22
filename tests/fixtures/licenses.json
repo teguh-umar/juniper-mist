@@ -1,0 +1,10 @@
+{
+    "summary": {"SUB-MAN": 395, "SUB-VNA": 121},
+    "entitled": {"SUB-MAN": 325},
+    "licenses": [
+        {"id": "lic-1", "subscription_id": "VNA-0001", "type": "SUB-VNA", "quantity": 103, "remaining_quantity": 103, "start_time": 1725321600, "end_time": 1733183999},
+        {"id": "lic-2", "subscription_id": "MAN-0001", "type": "SUB-MAN", "quantity": 300, "remaining_quantity": 300, "start_time": 1740000000, "end_time": 1802000000},
+        {"id": "lic-3", "subscription_id": "MAN-0002", "type": "SUB-MAN", "quantity": 25, "remaining_quantity": 25, "start_time": 1740000000, "end_time": null}
+    ],
+    "vna_insufficient": true
+}

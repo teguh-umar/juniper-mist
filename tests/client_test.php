@@ -9,7 +9,7 @@ if (!extension_loaded('curl')) {
 }
 
 require __DIR__ . '/bootstrap.php';
-load_src('Mist/ClientException', 'Mist/MistSource', 'Mist/Client');
+load_src('Mist/ClientException', 'Mist/MistSource', 'Mist/LicenseSource', 'Mist/Client');
 
 use GlpiPlugin\Mist\Mist\Client;
 use GlpiPlugin\Mist\Mist\ClientException;
@@ -139,6 +139,33 @@ try {
     check('401 with leaky body is failure', false);
 } catch (ClientException $e) {
     check('401 message has no token but keeps status', !str_contains($e->getMessage(), 'SECRET123') && str_contains($e->getMessage(), '401'));
+}
+
+
+// Licence endpoints (callable transport, no HTTP).
+$seen = [];
+$lic_transport = static function (string $url, array $headers, array $proxy) use (&$seen): array {
+    $seen[] = [$url, $headers['Authorization'] ?? ''];
+    $body = str_contains($url, '/licenses/usages') ? '[{"site_id":"site-1","num_devices":1,"usages":{},"num_aps":1,"num_switches":0}]' : '{"summary":{"SUB-MAN":1},"licenses":[]}';
+    return ['status' => 200, 'body' => $body, 'headers' => []];
+};
+$lc = new Client('h.example', 'TOK', 'ORG', $lic_transport);
+check('licences() reads the org licenses path with the token', is_array($lc->licenses()) && $seen[0][0] === 'https://h.example/api/v1/orgs/ORG/licenses' && $seen[0][1] === 'Token TOK');
+check('licenseUsages() reads the usages path', count($lc->licenseUsages()) === 1 && str_starts_with($seen[1][0], 'https://h.example/api/v1/orgs/ORG/licenses/usages'));
+check('client implements LicenseSource', $lc instanceof \GlpiPlugin\Mist\Mist\LicenseSource);
+$denied = static fn (string $url, array $headers, array $proxy): array => ['status' => 403, 'body' => '{"detail":"no TOK access"}', 'headers' => []];
+try {
+    (new Client('h.example', 'TOK', 'ORG', $denied))->licenses();
+    check('licences 403 is a failure', false);
+} catch (ClientException $e) {
+    check('licences 403 keeps status, hides token', str_contains($e->getMessage(), '403') && !str_contains($e->getMessage(), 'TOK'));
+}
+$listy = static fn (string $url, array $headers, array $proxy): array => ['status' => 200, 'body' => '[1,2]', 'headers' => []];
+try {
+    (new Client('h.example', 'TOK', 'ORG', $listy))->licenses();
+    check('licences list-shaped body is rejected', false);
+} catch (ClientException $e) {
+    check('licences list-shaped body is rejected', true);
 }
 
 done();

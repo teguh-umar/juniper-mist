@@ -1,0 +1,5 @@
+[
+    {"site_id": "site-1", "num_devices": 15, "usages": {"SUB-MAN": 9, "SUB-EX12": 4}, "num_aps": 9, "num_switches": 6},
+    {"site_id": "site-2", "num_devices": 3, "usages": {"SUB-MAN": 2}, "num_aps": 2, "num_switches": 1},
+    {"num_devices": 1, "usages": {}}
+]

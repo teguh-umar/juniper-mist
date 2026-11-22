@@ -7,7 +7,7 @@ namespace GlpiPlugin\Mist\Mist;
  * site-level write, and this plugin must never use it. ext-curl, not Guzzle (telegrambot's
  * bundled Guzzle 6 breaks GLPI's Guzzle 7, hub §7 2026-10-01). Proxy = GLPI core settings.
  */
-final class Client implements MistSource
+final class Client implements MistSource, LicenseSource
 {
     /** @var callable(string, array<string, string>, array<string, mixed>): array{status: int, body: string, headers: array<string, string>} */
     private $transport;
@@ -87,6 +87,20 @@ final class Client implements MistSource
     public function stats(): array
     {
         return $this->getAllPages('/api/v1/orgs/' . rawurlencode($this->org()) . '/stats/devices', ['type' => 'all']);
+    }
+
+    public function licenses(): array
+    {
+        $data = $this->getJson('/api/v1/orgs/' . rawurlencode($this->org()) . '/licenses');
+        if (array_is_list($data)) {
+            throw new ClientException('Mist /licenses has an unexpected shape');
+        }
+        return $data;
+    }
+
+    public function licenseUsages(): array
+    {
+        return $this->getAllPages('/api/v1/orgs/' . rawurlencode($this->org()) . '/licenses/usages', []);
     }
 
     private function org(): string

@@ -62,4 +62,19 @@ check('timestamp non-numeric is null', Parsers::timestamp('x') === null && Parse
 $s = Parsers::sites([['id' => 's1', 'name' => 'HQ', 'address' => 'Jl. X', 'timezone' => 'Asia/Jakarta'], ['name' => 'no id']]);
 check('sites parsed, rows without id skipped', count($s) === 1 && $s[0] === ['site_key' => 's1', 'name' => 'HQ', 'address' => 'Jl. X', 'timezone' => 'Asia/Jakarta']);
 
+
+// Licences (shapes from the 2026-11-22 probe; ids are fake).
+$lic = Parsers::licenses(json_decode((string) file_get_contents(__DIR__ . '/fixtures/licenses.json'), true));
+check('licences: 3 subscriptions parsed', count($lic['subscriptions']) === 3);
+check('licences: type and quantity mapped', $lic['subscriptions'][1]['type'] === 'SUB-MAN' && $lic['subscriptions'][1]['quantity'] === 300 && $lic['subscriptions'][1]['remaining_quantity'] === 300);
+check('licences: key and subscription id mapped', $lic['subscriptions'][0]['license_key'] === 'lic-1' && $lic['subscriptions'][0]['subscription_id'] === 'VNA-0001');
+check('licences: end_time parsed as int, null stays null', $lic['subscriptions'][0]['end_time'] === 1733183999 && $lic['subscriptions'][2]['end_time'] === null);
+check('licences: summary kept as ints', $lic['summary'] === ['SUB-MAN' => 395, 'SUB-VNA' => 121]);
+$none = Parsers::licenses([]);
+check('licences: missing keys give empty sets', $none['subscriptions'] === [] && $none['summary'] === []);
+check('licences: end_time 0 is "no expiry"', Parsers::licenses(['licenses' => [['id' => 'x', 'type' => 'SUB-MAN', 'quantity' => 1, 'end_time' => 0]]])['subscriptions'][0]['end_time'] === null);
+$use = Parsers::licenseUsages(json_decode((string) file_get_contents(__DIR__ . '/fixtures/license_usages.json'), true));
+check('licence usages: row without site_id skipped', count($use) === 2);
+check('licence usages: counts and per-type usage mapped', $use[0]['site_key'] === 'site-1' && $use[0]['num_aps'] === 9 && $use[0]['num_switches'] === 6 && $use[0]['num_devices'] === 15 && $use[0]['usages'] === ['SUB-MAN' => 9, 'SUB-EX12' => 4]);
+
 done();

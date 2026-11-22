@@ -10,6 +10,9 @@ use Session;
  */
 class Menu
 {
+    /** The Licences page (menu option 'license'); the dashboard cards link to it. */
+    public const LICENSE_PAGE = '/plugins/mist/front/license.php';
+
     /** Provider for \GlpiPlugin\Pgnsuite\Menu::HOOK; null hides the entry. */
     public static function entry(): ?array
     {

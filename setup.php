@@ -76,4 +76,16 @@ function plugin_init_mist()
     }
     \GlpiPlugin\Pgnsuite\AssetTab::register(\GlpiPlugin\Mist\Device::mappedItemtypes());
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\AssetTab::HOOK]['mist'] = \GlpiPlugin\Mist\AssetSection::class . '::provide';
+
+    // Dashboard cards: licence types with a problem, days to the next expiry.
+    $PLUGIN_HOOKS['dashboard_cards']['mist'] = 'plugin_mist_dashboardCards';
+}
+
+/**
+ * Core chains this hook: every plugin's function receives the cards of the plugins before it and must
+ * return them too (Plugin::doHookFunction), so merge, never replace.
+ */
+function plugin_mist_dashboardCards($cards = null): array
+{
+    return array_merge(is_array($cards) ? $cards : [], \GlpiPlugin\Mist\LicenseCards::cards());
 }

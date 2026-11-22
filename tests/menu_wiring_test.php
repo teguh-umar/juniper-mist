@@ -30,4 +30,7 @@ check('front/connection.php lists via Search::show', str_contains((string) file_
 check('Connection has rawSearchOptions', str_contains((string) file_get_contents(MIST_ROOT . '/src/Connection.php'), 'public function rawSearchOptions()'));
 check('Connection search options include an entity column', str_contains((string) file_get_contents(MIST_ROOT . '/src/Connection.php'), "'table' => 'glpi_entities'"));
 
+
+check('Menu has the Licences page constant', str_contains($menu, "const LICENSE_PAGE = '/plugins/mist/front/license.php'"));
+
 done();

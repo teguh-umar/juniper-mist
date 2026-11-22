@@ -24,4 +24,11 @@ foreach (['schema/tables', 'rights/registered', 'rights/super-admin-full', 'cron
 check('selfcheck asserts every active token decrypts', str_contains($checks, 'Connection::token($row) !== \'\''));
 check('selfcheck asserts the token column is a registered secured field', str_contains($checks, "'glpi_plugin_mist_connections.api_token'") && str_contains($checks, '->getFields()'));
 
+
+// Dashboard cards (0.3.0-rc2). Core chains the hook: each plugin function gets the cards of the plugins
+// before it and must hand them on, or their cards vanish (Plugin::doHookFunction).
+check('dashboard cards hook registered', str_contains($src, "\$PLUGIN_HOOKS['dashboard_cards']['mist'] = 'plugin_mist_dashboardCards'"));
+check('dashboard hook function takes the previous cards', str_contains($src, 'function plugin_mist_dashboardCards($cards = null): array'));
+check('dashboard hook function merges them with ours, never replaces', str_contains($src, 'return array_merge(is_array($cards) ? $cards : [], \GlpiPlugin\Mist\LicenseCards::cards());'));
+
 done();

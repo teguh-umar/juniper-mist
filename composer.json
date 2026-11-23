@@ -1,6 +1,6 @@
 {
     "name": "pgn-ict/mist",
-    "description": "Juniper Mist integration for GLPI 11 (PGN GLPI Suite)",
+    "description": "Juniper Mist integration for GLPI 11 (GLPI plugin suite)",
     "type": "glpi-plugin",
     "license": "GPL-3.0-or-later",
     "autoload": {

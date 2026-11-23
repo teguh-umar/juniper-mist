@@ -9,7 +9,7 @@ $now = strtotime('2026-11-22 00:00:00');
 $sub = static fn (string $type, int $qty, ?int $end): array => ['license_key' => 'k', 'subscription_id' => 's', 'type' => $type, 'quantity' => $qty, 'remaining_quantity' => $qty, 'start_time' => 1700000000, 'end_time' => $end];
 $by = static fn (array $r): array => array_column($r['rows'], null, 'type');
 
-// The PGN numbers from the 2026-11-22 probe.
+// The ORG numbers from the 2026-11-22 probe.
 $subs = [
     $sub('SUB-MAN', 300, strtotime('2028-04-01 00:00:00')),
     $sub('SUB-MAN', 25, strtotime('2027-02-17 00:00:00')),
@@ -81,7 +81,7 @@ $none_sum = ['problem_types' => 0, 'next_days' => null, 'has_data' => false];
 check('summarize: no report at all', LicenseReport::summarize([]) === $none_sum);
 check('summarize: a report with no row and nothing expired is no data', LicenseReport::summarize([LicenseReport::build([], [], $now)]) === $none_sum);
 $pgn = LicenseReport::summarize([LicenseReport::build($subs, $used, $now)]);
-check('summarize: PGN data = 2 problem types, next expiry in 87 days, has data', $pgn === ['problem_types' => 2, 'next_days' => 87, 'has_data' => true]);
+check('summarize: ORG data = 2 problem types, next expiry in 87 days, has data', $pgn === ['problem_types' => 2, 'next_days' => 87, 'has_data' => true]);
 $rep_a = LicenseReport::build([$sub('SUB-MAN', 10, $now + 200 * 86400)], ['SUB-MAN' => 20], $now);
 $rep_b = LicenseReport::build([$sub('SUB-EX12', 10, $now + 40 * 86400), $sub('SUB-EX24', 5, $now + 400 * 86400)], ['SUB-EX12' => 20, 'SUB-EX24' => 9], $now);
 $two = LicenseReport::summarize([$rep_a, $rep_b]);

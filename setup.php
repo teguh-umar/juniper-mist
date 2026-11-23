@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Mist - Juniper Mist cloud <-> GLPI 11 integration (PGN GLPI Suite plugin #8)
+ * Mist - Juniper Mist cloud <-> GLPI 11 integration (GLPI plugin suite plugin #8)
  *
  * @author  ICT
  * @license GPL-3.0-or-later
@@ -61,7 +61,7 @@ function plugin_init_mist()
     \GlpiPlugin\Pgnsuite\Menu::register('mist');
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\Menu::HOOK]['mist'] = \GlpiPlugin\Mist\Menu::class . '::entry';
 
-    // Shared "PGN Suite" tab on Setup > General (hub §5). class_exists(..., false) skips the
+    // Shared "ICT Tools" tab on Setup > General (hub §5). class_exists(..., false) skips the
     // autoloader, which would look for a nonexistent plugins/pgnsuite/.
     if (!class_exists(\GlpiPlugin\Pgnsuite\ConfigTab::class, false)) {
         require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';

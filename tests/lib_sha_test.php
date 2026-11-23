@@ -2,7 +2,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-// Byte-identical to the canonical copies in …/PGN GLPI Suite/shared/pgnsuite/ (hub §5).
+// Byte-identical to the canonical copies in …/GLPI plugin suite/shared/pgnsuite/ (hub §5).
 // No line-ending normalisation on purpose: the file itself must be exact.
 $expected = [
     'lib/pgnsuite/Menu.php'      => '34F40CBBFE14842972BB8806F6F0E9C8810D914FD57D2D1DD286033255CCCF88',

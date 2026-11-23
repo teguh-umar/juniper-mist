@@ -16,9 +16,9 @@ the data never exercised (hub §4).
       valid targets for the site map. Ask the user before step 2 if this is not already decided.
 
 ## 1. Install
-- [x] Copy `mistv0.1.0.zip` to the VM and extract it to `/data/www/glpi/plugins/mist`.
-- [x] `sudo -u nginx php /data/www/glpi/bin/console plugin:install mist --username=<admin>`
-- [x] `sudo -u nginx php /data/www/glpi/bin/console plugin:activate mist`
+- [x] Copy `mistv0.1.0.zip` to the VM and extract it to `/var/www/glpi/plugins/mist`.
+- [x] `sudo -u nginx php /var/www/glpi/bin/console plugin:install mist --username=<admin>`
+- [x] `sudo -u nginx php /var/www/glpi/bin/console plugin:activate mist`
 - [ ] Setup > Plugins shows "Juniper Mist 0.1.0, Enabled" (screenshot).
 
 ## 2. Create the first connection
@@ -31,7 +31,7 @@ the data never exercised (hub §4).
       has `write` anywhere.
 
 ## 3. Selfcheck
-- [x] `sudo -u nginx php /data/www/glpi/plugins/mist/tools/selfcheck.php` -> paste the output.
+- [x] `sudo -u nginx php /var/www/glpi/plugins/mist/tools/selfcheck.php` -> paste the output.
       Every check must PASS **except** `mist/connection`, which fails only until step 0's network
       access is open. In particular `connections/secured`, `connections/orphans`,
       `connections/scope` and `suite/lib-shas` (Menu r2 `34F40CBB…CCF88`, ConfigTab r4
@@ -48,8 +48,8 @@ the data never exercised (hub §4).
 - [ ] On the connection's own page, click **Schedule sync now** (this resets the shared CLI
       cron's schedule; it then syncs **every** active connection, not only this one — with one
       connection today that is the same thing). Wait 1-2 minutes, or run
-      `sudo -u nginx php /data/www/glpi/front/cron.php DeviceSync`.
-- [ ] `tail -5 /data/www/glpi/files/_log/mist.log` -> expect a line for this connection:
+      `sudo -u nginx php /var/www/glpi/front/cron.php DeviceSync`.
+- [ ] `tail -5 /var/www/glpi/files/_log/mist.log` -> expect a line for this connection:
       `fetched ~531 … created 0 … site_unmapped ~531`.
 - [ ] Devices page (sidebar: ICT Tools > Juniper Mist): every device "Site not mapped". **No
       GLPI asset was created** (check Assets > Wireless and Network Devices counts before/after).

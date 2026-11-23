@@ -140,7 +140,7 @@ final class LicenseReport
 
     /**
      * Devices the plugin stores against licences in use. No gateway row: no gateway licence type exists in
-     * the PGN data.
+     * the ORG data.
      *
      * @param array<string, int> $device_counts device_type => count
      * @param array<string, int> $used          org usage per type

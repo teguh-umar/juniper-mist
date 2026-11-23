@@ -15,7 +15,7 @@ unpin, apply Mist values and retry.
 `Assets\ItemtypeMap`, and `Sync\DeviceSync` (with fakes). Thin adapters touch GLPI:
 `Matching\DbAssetLookup`, `Assets\GlpiAssetGateway`, `Sync\DbDeviceStore`, `Sync\DbSiteStore`,
 `Cron`, and the front controllers. The VM selfcheck (`tools/selfcheck.php`) covers the adapters.
-The Setup UI is a section of the shared PGN Suite config tab (`lib/pgnsuite/ConfigTab.php` r3).
+The Setup UI is a section of the shared ICT Tools config tab (`lib/pgnsuite/ConfigTab.php` r3).
 `lib/pgnsuite/AssetTab.php` r1 ships now for byte-identity, but no asset section is registered
 until Plan 2.
 
@@ -35,7 +35,7 @@ first.
 - Plugin key `mist`; tables `glpi_plugin_mist_*`; config context `plugin:mist`; PSR-4 `GlpiPlugin\Mist\` → `src/`; cron itemtype `GlpiPlugin\Mist\Cron`; menu sector `mist` with entry `device`.
 - Rights: `plugin_mist_config` (READ|UPDATE), `plugin_mist_monitoring` (READ). Rights tab uses `\Profile::displayRightsChoiceMatrix()`. Seed **only** rights created this run; a profile with core `config` UPDATE gets the full mask on **every** run.
 - Keys `INT UNSIGNED`; `id`/`*_id` names only for GLPI keys; Mist ids are `VARCHAR *_key`; dates `TIMESTAMP`, never `DATETIME`. Vendor dates outside 1970-01-02..2038-01-18 are stored as NULL.
-- `lib/pgnsuite/ConfigTab.php` = canonical r3 SHA-256 `008C4C817DB2E42040915136108CD41917C34760A8F4CDDC60E46BDB208F39D0`; `lib/pgnsuite/AssetTab.php` = canonical r1 SHA-256 `C7F6C88B58BE9A7AAF172F3A2F2DBAAFBB07B0CE1898BA5A74A0EDB61EA143A9`. Copy them from `…/Documents/PGN GLPI Suite/shared/pgnsuite/` and never edit them. Both are `-text` in `.gitattributes`, and their SHAs are checked inside the zip.
+- `lib/pgnsuite/ConfigTab.php` = canonical r3 SHA-256 `008C4C817DB2E42040915136108CD41917C34760A8F4CDDC60E46BDB208F39D0`; `lib/pgnsuite/AssetTab.php` = canonical r1 SHA-256 `C7F6C88B58BE9A7AAF172F3A2F2DBAAFBB07B0CE1898BA5A74A0EDB61EA143A9`. Copy them from `…/Documents/GLPI plugin suite/shared/pgnsuite/` and never edit them. Both are `-text` in `.gitattributes`, and their SHAs are checked inside the zip.
 - **The Mist client sends only GET** (D19). It has no `post/put/delete` method, and a test pins that.
 - The Mist host is `api.<region>.mist.com`, default `api.ac2.mist.com`; header `Authorization: Token <token>`; the client honours GLPI core proxy settings (`$CFG_GLPI['proxy_name'|'proxy_port'|'proxy_user'|'proxy_passwd']`) (D18). It uses ext-curl and never Guzzle.
 - Errors: non-2xx → failure; a body that is not JSON (e.g. Mist's HTML 404) → failure; a JSON body of the wrong shape → failure. Never read a failure as "0 devices".
@@ -90,7 +90,7 @@ first.
 | `src/Cron.php` | Cron entry point, "schedule now" |
 | `src/Device.php` | Itemtype for the devices table: search options, form, actions |
 | `src/Menu.php` | Sidebar sector `mist` |
-| `src/SuiteConfig.php` | Setup section (PGN Suite tab) and standalone form |
+| `src/SuiteConfig.php` | Setup section (ICT Tools tab) and standalone form |
 | `src/SelfCheck.php`, `tools/selfcheck.php` | Runtime checks on the VM |
 | `front/device.php`, `front/device.form.php`, `front/config.php` | Controllers |
 | `tools/build_zip.py`, `tools/release_check.py` | Zip build (forward slashes) and archive verification |
@@ -216,7 +216,7 @@ exit($failed === 0 ? 0 : 1);
 
 require __DIR__ . '/bootstrap.php';
 
-// Byte-identical to the canonical copies in …/PGN GLPI Suite/shared/pgnsuite/ (hub §5).
+// Byte-identical to the canonical copies in …/GLPI plugin suite/shared/pgnsuite/ (hub §5).
 // No line-ending normalisation on purpose: the file itself must be exact.
 $expected = [
     'lib/pgnsuite/ConfigTab.php' => '008C4C817DB2E42040915136108CD41917C34760A8F4CDDC60E46BDB208F39D0',
@@ -266,9 +266,9 @@ Expected: lib_sha PASS (Step 1 done); setup_test fatal "Failed opening required 
 <?php
 
 /**
- * Mist - Juniper Mist cloud <-> GLPI 11 integration (PGN GLPI Suite plugin #8)
+ * Mist - Juniper Mist cloud <-> GLPI 11 integration (GLPI plugin suite plugin #8)
  *
- * @author  PGN ICT
+ * @author  ICT
  * @license GPL-3.0-or-later
  */
 
@@ -284,7 +284,7 @@ function plugin_version_mist()
     return [
         'name'         => 'Juniper Mist',
         'version'      => PLUGIN_MIST_VERSION,
-        'author'       => 'PGN ICT',
+        'author'       => 'ICT',
         'license'      => 'GPL-3.0-or-later',
         'homepage'     => '',
         'requirements' => [
@@ -316,7 +316,7 @@ function plugin_init_mist()
 ```json
 {
     "name": "pgn-ict/mist",
-    "description": "Juniper Mist integration for GLPI 11 (PGN GLPI Suite)",
+    "description": "Juniper Mist integration for GLPI 11 (GLPI plugin suite)",
     "type": "glpi-plugin",
     "license": "GPL-3.0-or-later",
     "autoload": {
@@ -937,7 +937,7 @@ final class Config
     /** Encrypted at rest by core via $PLUGIN_HOOKS['secured_configs'] (GLPIKey::getConfigs). */
     public const SECURED = ['api_token'];
 
-    /** Mist cloud API hosts (one per region). PGN = ac2 (probe 2026-10-03). */
+    /** Mist cloud API hosts (one per region). ORG = ac2 (probe 2026-10-03). */
     public const HOSTS = [
         'api.mist.com', 'api.gc1.mist.com', 'api.ac2.mist.com', 'api.gc2.mist.com', 'api.gc4.mist.com',
         'api.eu.mist.com', 'api.gc3.mist.com', 'api.ac5.mist.com', 'api.ac6.mist.com',
@@ -1554,7 +1554,7 @@ interface MistSource
 namespace GlpiPlugin\Mist\Mist;
 
 /**
- * The only place that talks HTTP to Mist. GET ONLY (spec D19): the current PGN token has
+ * The only place that talks HTTP to Mist. GET ONLY (spec D19): the current ORG token has
  * site-level write, and this plugin must never use it. ext-curl, not Guzzle (telegrambot's
  * bundled Guzzle 6 breaks GLPI's Guzzle 7, hub §7 2026-10-01). Proxy = GLPI core settings.
  */
@@ -4472,7 +4472,7 @@ use Session;
 /**
  * Own top-level sidebar sector `mist` (hub §4). The sidebar renders only `content` entries
  * with a `page`; `title` is how a new sector gets its label. No Setup entry: settings live in
- * Setup > General > PGN Suite.
+ * Setup > General > ICT Tools.
  */
 class Menu extends \CommonGLPI
 {
@@ -4584,7 +4584,7 @@ Expected: `ALL PASS`; no syntax errors.
 
 ---
 
-### Task 13: Setup section (PGN Suite tab) and config controller
+### Task 13: Setup section (ICT Tools tab) and config controller
 
 **Files:**
 - Create: `src/SiteMap.php`, `src/SuiteConfig.php`, `front/config.php`
@@ -4710,7 +4710,7 @@ use GlpiPlugin\Mist\Sync\DbDeviceStore;
 use GlpiPlugin\Mist\Sync\DbSiteStore;
 
 /**
- * Juniper Mist section in the shared "PGN Suite" tab on Setup > General (hub §5). The same form
+ * Juniper Mist section in the shared "ICT Tools" tab on Setup > General (hub §5). The same form
  * renders on front/config.php for admins without core `config` READ.
  */
 final class SuiteConfig
@@ -4960,7 +4960,7 @@ if (isset($_POST['schedule_now'])) {
     $back();
 }
 
-// Users who can open Setup > General get the PGN Suite tab instead (hub §5).
+// Users who can open Setup > General get the ICT Tools tab instead (hub §5).
 if (Session::haveRight('config', READ)) {
     Html::redirect(ConfigTab::getReturnUrl(SuiteConfig::SECTION));
 }
@@ -4980,7 +4980,7 @@ Expected: both `ALL PASS`; no syntax errors.
 
 - [ ] **Step 5: Ask the orchestrator for the config-tab order**
 
-The PGN Suite **config** tab orders are not allocated in the hub (only AssetTab orders are). `80` is used above. Send one line to the live `pgn-glpi-suite-*` session (find it with `ListAgents`): "mist SuiteConfig section order 80 in the PGN Suite config tab: OK or change?" Apply its answer before Task 15.
+The ICT Tools **config** tab orders are not allocated in the hub (only AssetTab orders are). `80` is used above. Send one line to the live `pgn-glpi-suite-*` session (find it with `ListAgents`): "mist SuiteConfig section order 80 in the ICT Tools config tab: OK or change?" Apply its answer before Task 15.
 
 - [ ] **Step 6: Commit** — `feat: Setup section (connection test, category map, fields, schedule, site map)`
 
@@ -5050,7 +5050,7 @@ function plugin_init_mist()
     // Array-of-classes value is mandatory for a NEW sector (hub §4).
     $PLUGIN_HOOKS['menu_toadd']['mist'] = ['mist' => [\GlpiPlugin\Mist\Menu::class]];
 
-    // Shared "PGN Suite" tab on Setup > General (hub §5). class_exists(..., false) skips the
+    // Shared "ICT Tools" tab on Setup > General (hub §5). class_exists(..., false) skips the
     // autoloader, which would look for a nonexistent plugins/pgnsuite/.
     if (!class_exists(\GlpiPlugin\Pgnsuite\ConfigTab::class, false)) {
         require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';
@@ -5178,7 +5178,7 @@ final class SelfCheck
 
 /**
  * mist runtime self-check. On the VM:
- *   sudo -u nginx php /data/www/glpi/plugins/mist/tools/selfcheck.php [filter]
+ *   sudo -u nginx php /var/www/glpi/plugins/mist/tools/selfcheck.php [filter]
  * Prints PASS/FAIL per check; exit 1 on any failure.
  */
 
@@ -5383,25 +5383,25 @@ the data never exercised (hub §4).
 - [ ] Wireless definition (and Security, if gateways exist) has the Network ports and Components capacities.
 
 ## 1. Install
-- [ ] Copy `mistv0.1.0.zip` to the VM and extract it to `/data/www/glpi/plugins/mist`.
-- [ ] `sudo -u nginx php /data/www/glpi/bin/console plugin:install mist --username=<admin>`
-- [ ] `sudo -u nginx php /data/www/glpi/bin/console plugin:activate mist`
+- [ ] Copy `mistv0.1.0.zip` to the VM and extract it to `/var/www/glpi/plugins/mist`.
+- [ ] `sudo -u nginx php /var/www/glpi/bin/console plugin:install mist --username=<admin>`
+- [ ] `sudo -u nginx php /var/www/glpi/bin/console plugin:activate mist`
 - [ ] Setup > Plugins shows "Juniper Mist 0.1.0, Enabled" (screenshot).
 
 ## 2. Setup
-- [ ] Setup > General > PGN Suite > Juniper Mist: host `api.ac2.mist.com`, paste the token, Save.
+- [ ] Setup > General > ICT Tools > Juniper Mist: host `api.ac2.mist.com`, paste the token, Save.
 - [ ] Click **Test connection**: the message names the organisation ORG-A, and token roles are shown.
 - [ ] Category map: Access Point = Wireless, Switch = Network Devices, Firewall = Security.
 - [ ] No warning under the categories about missing capacities (or note which one).
 
 ## 3. Selfcheck
-- [ ] `sudo -u nginx php /data/www/glpi/plugins/mist/tools/selfcheck.php` -> paste the output.
+- [ ] `sudo -u nginx php /var/www/glpi/plugins/mist/tools/selfcheck.php` -> paste the output.
       Every check must PASS. `mist/connection` FAILs only if step 0 is not done.
 
 ## 4. First sync = dry run (no site mapped)
 - [ ] Setup: **Schedule sync now**, wait 1-2 minutes (or run
-      `sudo -u nginx php /data/www/glpi/front/cron.php DeviceSync`).
-- [ ] `tail -5 /data/www/glpi/files/_log/mist.log` -> expect `fetched ~531 … created 0 … site_unmapped ~531`.
+      `sudo -u nginx php /var/www/glpi/front/cron.php DeviceSync`).
+- [ ] `tail -5 /var/www/glpi/files/_log/mist.log` -> expect `fetched ~531 … created 0 … site_unmapped ~531`.
 - [ ] Devices page: every device "Site not mapped". **No GLPI asset was created** (check
       Assets > Wireless and Network Devices counts before/after).
 

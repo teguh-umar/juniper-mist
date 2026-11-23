@@ -8,7 +8,7 @@ use GlpiPlugin\Mist\Assets\ItemtypeMap;
 use GlpiPlugin\Mist\Sync\DbConnectionStore;
 
 /**
- * Juniper Mist section in the shared "PGN Suite" tab on Setup > General (hub §5). The same form
+ * Juniper Mist section in the shared "ICT Tools" tab on Setup > General (hub §5). The same form
  * renders on front/config.php for admins without core `config` READ.
  */
 final class SuiteConfig

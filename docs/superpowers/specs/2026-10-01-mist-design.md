@@ -7,7 +7,7 @@ status: approved
 # Plugin `mist` — Spesifikasi Desain v1
 
 Integrasi Juniper Mist (cloud controller) ↔ GLPI 11 (PROD-GLPI-VM, core 11.0.5) sebagai plugin
-ke-8 PGN GLPI Suite. Hub koordinasi: `…/Documents/PGN GLPI Suite/_pgn-glpi-suite.md`
+ke-8 GLPI plugin suite. Hub koordinasi: `…/Documents/GLPI plugin suite/_pgn-glpi-suite.md`
 (check-in dan klaim namespace: §7 2026-10-01 `juniper-mist-3f`).
 
 Dokumen ini hasil sesi brainstorming 2026-10-01 s.d. 2026-10-03 dengan user. Semua keputusan
@@ -34,7 +34,7 @@ mengikuti plugin `opmanager` (`…/Documents/OPmanager GLPI Plugin`, spec
   - **(rev. 2026-10-06)** koneksi Mist sebagai record milik entity, dan data plugin dipisah per
     entity (D23–D29).
 - **Plan 2 → v0.2.0:**
-  - sub-tab **Monitoring** di tab bersama PGN Suite;
+  - sub-tab **Monitoring** di tab bersama ICT Tools;
   - `StatusSync`: status perangkat + polling alarm tiap 60 menit, dipercepat ke 10 menit selama
     ada alarm nyata (hanya untuk monitoring; §7b);
   - jumlah klien dan SSID.
@@ -162,7 +162,7 @@ koneksi lain; datanya sendiri tidak berubah (§7, §10).
 | `Assets\Capabilities` | Cek saat runtime apakah itemtype tujuan mendukung NetworkPort / Devices (custom asset). |
 | `Device` (CommonDBTM) | Itemtype halaman Devices: search options, form, dan aksi. **(rev.)** Punya `entities_id` sendiri, sehingga core membatasi daftarnya per entity (§9.1). |
 | `Connection` (CommonDBTM) **(rev.)** | Record koneksi milik satu entity: host, organisasi, token terenkripsi, status sinkron terakhir (§5). |
-| `Config`, `SuiteConfig` | Setup di tab PGN Suite. **(rev.)** `Config` hanya menyimpan pengaturan seluruh instance (itemtype, field, jadwal); data koneksi pindah ke `Connection`. |
+| `Config`, `SuiteConfig` | Setup di tab ICT Tools. **(rev.)** `Config` hanya menyimpan pengaturan seluruh instance (itemtype, field, jadwal); data koneksi pindah ke `Connection`. |
 | `Profile`, `RightDefinition`, `RightSeeder`, `Cron`, `SelfCheck` | Pola opmanager. |
 | `lib/pgnsuite/Menu.php` r1 **(rev.)** | Sektor sidebar bersama ICT Tools (D29). Kelas `Menu` milik plugin dan hook `menu_toadd` sektor `mist` dihapus. |
 
@@ -310,7 +310,7 @@ katalog.
   Kalau definisi itu tidak ditemukan, itemtype jenis tersebut dibiarkan kosong. Perangkatnya masuk
   `review/itemtype_unset`, dan Setup menampilkan peringatan; plugin tidak pernah membuat definisi
   aset sendiri.
-- Saat ini Mist PGN berisi AP dan switch saja (probe 2026-10-03). Pemetaan Firewall → Security
+- Saat ini Mist ORG berisi AP dan switch saja (probe 2026-10-03). Pemetaan Firewall → Security
   baru terpakai kalau gateway Mist ditambahkan.
 - `Capabilities` mengecek definisi custom asset saat runtime:
   - `network` butuh kapabilitas **Network ports**;
@@ -504,7 +504,7 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
 
 ### 8.2 Sub-tab Monitoring (Plan 2)
 
-- Section `mist-monitoring`, order 70, di tab bersama PGN Suite. Muncul pada aset yang tertaut
+- Section `mist-monitoring`, order 70, di tab bersama ICT Tools. Muncul pada aset yang tertaut
   ke perangkat Mist, dan hanya untuk pemegang `plugin_mist_monitoring`.
 - Isi: status, uptime, firmware, IP, last seen, waktu sinkron terakhir, jumlah klien, SSID,
   sampai 20 alarm terbaru dengan teks *"Menampilkan N dari M"*, dan tautan ke halaman Devices
@@ -518,7 +518,7 @@ Salah satu cukup. Kalau keduanya terpenuhi, alasan yang ditampilkan `mist_notes`
 - Perangkat sengaja offline ditampilkan dengan label *"Sengaja offline (notes Mist / Status
   GLPI)"*, dan alarmnya diberi label `suppressed`.
 
-### 8.3 Setup (tab PGN Suite → Juniper Mist)
+### 8.3 Setup (tab ICT Tools → Juniper Mist)
 
 | Bagian | Isi |
 |---|---|
@@ -611,7 +611,7 @@ Sumber aturan: hub §4 "SUITE ENTITY RULE" butir 1–18. Yang berlaku untuk `mis
 
 ## 11. Ketergantungan vendor (D16)
 
-- Mist adalah cloud SaaS di luar kendali PGN. Plugin tidak pernah membuat fungsi GLPI
+- Mist adalah cloud SaaS di luar kendali ORG. Plugin tidak pernah membuat fungsi GLPI
   bergantung pada ketersediaan Mist secara langsung. Semua tampilan membaca salinan lokal.
 - User mencatat Mist sebagai **Risk** di riskregister dan memasukkan skenario "Mist cloud tidak
   terjangkau" ke drill isolasi **DR-SOV-01**. Itu di luar plugin; runbook menyediakan langkah

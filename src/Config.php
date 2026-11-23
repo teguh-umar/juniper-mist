@@ -9,7 +9,7 @@ final class Config
 {
     public const CONTEXT = 'plugin:mist';
 
-    /** Mist cloud API hosts (one per region). PGN = ac2 (probe 2026-10-03). */
+    /** Mist cloud API hosts (one per region). ORG = ac2 (probe 2026-10-03). */
     public const HOSTS = [
         'api.mist.com', 'api.gc1.mist.com', 'api.ac2.mist.com', 'api.gc2.mist.com', 'api.gc4.mist.com',
         'api.eu.mist.com', 'api.gc3.mist.com', 'api.ac5.mist.com', 'api.ac6.mist.com',

@@ -370,7 +370,7 @@ Subject `fix: Devices actions check the row and the target asset (D28)`; files `
 
 - [ ] **Step 1: Claim the namespace in the hub (suite protocol §0 rule 2)**
 
-Read §2 of `…/Documents/PGN GLPI Suite/_pgn-glpi-suite.md` and confirm no plugin owns the table `glpi_plugin_mist_connections`. Append one dated entry at the top of §7 (newest first) from `juniper-mist-*`: spec revision 2026-10-06 approved by the user, claims table `glpi_plugin_mist_connections`, `$PLUGIN_HOOKS['secured_fields']['mist']`, review reason `other_entity`, shared Menu entry `mist` order 70, and the rework order R1–R7 of this plan. Bump the header "Last updated" line. (Content only; no code.)
+Read §2 of `…/Documents/GLPI plugin suite/_pgn-glpi-suite.md` and confirm no plugin owns the table `glpi_plugin_mist_connections`. Append one dated entry at the top of §7 (newest first) from `juniper-mist-*`: spec revision 2026-10-06 approved by the user, claims table `glpi_plugin_mist_connections`, `$PLUGIN_HOOKS['secured_fields']['mist']`, review reason `other_entity`, shared Menu entry `mist` order 70, and the rework order R1–R7 of this plan. Bump the header "Last updated" line. (Content only; no code.)
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -1906,7 +1906,7 @@ if (isset($_POST['schedule_now'])) {
     $back();
 }
 
-// Users who can open Setup > General get the PGN Suite tab instead (hub §5).
+// Users who can open Setup > General get the ICT Tools tab instead (hub §5).
 if (Session::haveRight('config', READ)) {
     Html::redirect(ConfigTab::getReturnUrl(SuiteConfig::SECTION));
 }
@@ -2025,7 +2025,7 @@ Subject `feat: Setup per connection - list, form, site map in scope (D25, D26)`;
 > Menu r2 (commit 9ad2ae1). Read every "Menu r1 / `FC0B9621…CBFE`" below as Menu r2 / `34F40CBB…CCF88`.
 
 **Interfaces:**
-- Consumes: canonical copies in `…/Documents/PGN GLPI Suite/shared/pgnsuite/` (Menu r1 `FC0B9621…CBFE`, ConfigTab r4 `F94A80C1…80FA`, AssetTab r2 `F8629CCA…2466`).
+- Consumes: canonical copies in `…/Documents/GLPI plugin suite/shared/pgnsuite/` (Menu r1 `FC0B9621…CBFE`, ConfigTab r4 `F94A80C1…80FA`, AssetTab r2 `F8629CCA…2466`).
 - Produces: `GlpiPlugin\Mist\Menu::entry(): ?array` (provider for `Pgnsuite\Menu::HOOK`).
 
 - [ ] **Step 1: Write the failing tests**
@@ -2054,7 +2054,7 @@ check('shared Menu loaded only when no other plugin did', (bool) preg_match("/if
 check('shared Menu registered for mist', str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\Menu::register('mist');"));
 check('mist entry provider hooked', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\Menu::HOOK]['mist'] = \\GlpiPlugin\\Mist\\Menu::class . '::entry';"));
 check('old own sector removed', !str_contains($setup, "['menu_toadd']['mist'] = ['mist'"));
-check('author is ICT', (bool) preg_match("/'author'\\s*=> 'ICT',/", $setup) && !str_contains($setup, 'PGN ICT'));
+check('author is ICT', (bool) preg_match("/'author'\\s*=> 'ICT',/", $setup) && !str_contains($setup, 'ICT'));
 check('AssetTab still not registered before Plan 2', !str_contains($setup, 'AssetTab::register('));
 
 $menu = (string) file_get_contents(MIST_ROOT . '/src/Menu.php');
@@ -2132,7 +2132,7 @@ class Menu
 }
 ```
 
-In `setup.php`: change `'author'       => 'PGN ICT',` to `'author'       => 'ICT',`; replace the `// Array-of-classes value ...` comment and the `menu_toadd` line with:
+In `setup.php`: change `'author'       => 'ICT',` to `'author'       => 'ICT',`; replace the `// Array-of-classes value ...` comment and the `menu_toadd` line with:
 
 ```php
     // Shared suite sidebar menu, one entry per plugin (hub §5). The first plugin that loads

@@ -3,7 +3,7 @@
 Status: DRAFT, waiting for the user's approval. Nothing is built.
 
 ## Intent
-The user (suite owner, PGN) needs to see, inside GLPI, how many Mist licences the organisation owns and uses,
+The user (suite owner, ORG) needs to see, inside GLPI, how many Mist licences the organisation owns and uses,
 how that compares with the devices Mist reports, and when licences expire. Today the plugin only holds the
 device inventory; it has no licence data.
 
@@ -13,7 +13,7 @@ device inventory; it has no licence data.
   rows), `fully_loaded`, `licenses[]` (type, quantity, remaining_quantity, start_time, end_time, subscription_id),
   flags `vna_insufficient` / `wvna_insufficient`. Expired rows stay in the list.
 - `/licenses/usages`: one row per site (`site_id`, `num_devices`, `num_aps`, `num_switches`, `usages` per type).
-- PGN today: SUB-MAN used 395 / owned 325 (short 70, first expiry 2027-02-17); SUB-VNA used 121 / owned 0
+- ORG today: SUB-MAN used 395 / owned 325 (short 70, first expiry 2027-02-17); SUB-VNA used 121 / owned 0
   (all 7 rows expired 2024-25); EX12 99/101; EX24 36/36; SVNA 130/137.
 
 ## Goals

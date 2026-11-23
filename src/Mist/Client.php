@@ -3,7 +3,7 @@
 namespace GlpiPlugin\Mist\Mist;
 
 /**
- * The only place that talks HTTP to Mist. GET ONLY (spec D19): the current PGN token has
+ * The only place that talks HTTP to Mist. GET ONLY (spec D19): the current ORG token has
  * site-level write, and this plugin must never use it. ext-curl, not Guzzle (telegrambot's
  * bundled Guzzle 6 breaks GLPI's Guzzle 7, hub §7 2026-10-01). Proxy = GLPI core settings.
  */
